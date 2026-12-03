@@ -1,11 +1,17 @@
 import Foundation
 import Combine
 
+@MainActor
 final class OrdersViewModel: ObservableObject {
+
+    private let orderRepository: OrderRepository
+    private let reportRepository: ReportRepository
+    private let printer: Printing
 
     @Published var loading = false
     @Published var error: String?
     @Published var orders: [Order] = []
+    @Published private(set) var settlement: Settlement?
 
     /// True while the next page is being fetched. Kept separate from `loading` so the list
     /// keeps showing what it has instead of dropping back to skeletons.
@@ -18,41 +24,41 @@ final class OrdersViewModel: ObservableObject {
     /// How many orders a page holds. 50 fills a good deal more than the iPad screen.
     private let pageSize = 50
 
+    init(orderRepository: OrderRepository,
+         reportRepository: ReportRepository,
+         printer: Printing) {
+        self.orderRepository = orderRepository
+        self.reportRepository = reportRepository
+        self.printer = printer
+    }
+
     /// Loads the first page, replacing whatever is on screen.
     ///
     /// `showLoading` is false for a silent refresh (pull-to-refresh after a payment), where
     /// flicking the whole list back to skeletons would be worse than a brief pause.
-    @MainActor
     func loadOrders(showLoading: Bool = true) async {
         if showLoading { loading = true }
         defer { if showLoading { loading = false } }
         do {
-            let page = try await APIClient.shared.dailyOrdersPage(limit: pageSize)
+            let page = try await orderRepository.dailyOrdersPage(limit: pageSize, beforeId: nil)
             orders = page.orders
             nextCursor = page.nextCursor
             // `hasMore` is the server's answer; a page without a cursor is the last one.
             hasMore = page.hasMore ?? (page.nextCursor != nil)
             error = nil
-        } catch let apiError as ApiError {
-            if case .http(let code) = apiError {
-                self.error = L10n.t("Failed to load orders: HTTP %d", code)
-            } else {
-                self.error = apiError.localizedDescription
-            }
         } catch {
-            self.error = L10n.t("Network error: %@", error.localizedDescription)
+            self.error = ApiErrorPresenter.message(for: error, httpFormat: "Failed to load orders: HTTP %d")
         }
     }
 
     /// Appends the next page. A no-op at the end of the list, or while a page is in flight —
     /// the bottom sentinel reappears on every scroll and must not stack requests.
-    @MainActor
     func loadMore() async {
         guard hasMore, !loadingMore, !loading, let cursor = nextCursor else { return }
         loadingMore = true
         defer { loadingMore = false }
         do {
-            let page = try await APIClient.shared.dailyOrdersPage(limit: pageSize, beforeId: cursor)
+            let page = try await orderRepository.dailyOrdersPage(limit: pageSize, beforeId: cursor)
             // Guard against a duplicate id arriving from a page overlap or a refresh that
             // landed mid-request: SwiftUI keys the rows by id and would misbehave on a repeat.
             let known = Set(orders.map(\.id))
@@ -67,30 +73,32 @@ final class OrdersViewModel: ObservableObject {
     }
 
     /// Reloads the first page after a change, keeping the current rows on screen.
-    @MainActor
     func refresh() async {
         await loadOrders(showLoading: false)
     }
 
-    @MainActor
+    @discardableResult
     func loadSettlement() async -> Settlement? {
-        let today = TimeUtils.todayDate()
-        let start = today + "T00:00:00"
-        let end = today + "T23:59:59"
+        let range = ReportDateRange.today()
         do {
-            return try await APIClient.shared.settlement(start: start, end: end)
+            let result = try await reportRepository.settlement(start: range.start, end: range.end)
+            settlement = result
+            error = nil
+            printer.print(PrintUtils.buildSettlementPrintText(result)) { _ in }
+            return result
         } catch {
-            self.error = error.localizedDescription
+            self.error = ApiErrorPresenter.rawMessage(for: error)
             return nil
         }
     }
 
-    @MainActor
     func voidOrder(_ orderId: Int) async -> Bool {
         do {
-            try await APIClient.shared.voidOrder(orderId)
+            try await orderRepository.voidOrder(orderId)
+            error = nil
             return true
         } catch {
+            self.error = ApiErrorPresenter.message(for: error, httpFormat: "Void failed: HTTP %d")
             return false
         }
     }

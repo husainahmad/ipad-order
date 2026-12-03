@@ -3,6 +3,7 @@ import SwiftUI
 struct OrderDetailSheet: View {
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var ordersVM: OrdersViewModel
+    @Environment(\.dependencies) private var dependencies
     let order: Order
 
     @State private var showPayment = false
@@ -162,14 +163,16 @@ struct OrderDetailSheet: View {
                 OrderConfirmPopup(
                     tab: OrderTab(id: -1, label: ""),
                     existingOrder: order,
+                    formVM: nil,
                     onSuccess: {
                         Task { await ordersVM.refresh() }
                         showPayment = false
                         dismiss()
                     },
+                    orderRepository: dependencies.orderRepository,
+                    printer: dependencies.printer,
                     onClose: { showPayment = false }
                 )
-                .environmentObject(OrderFormViewModel())
             }
         }
     }
@@ -334,7 +337,7 @@ struct OrderDetailSheet: View {
 
     private func printText(_ text: String) {
         statusMessage = L10n.t("Printing...")
-        PrinterManager.print(text) { result in
+        dependencies.printer.print(text) { result in
             DispatchQueue.main.async {
                 switch result {
                 case .success:
@@ -359,7 +362,7 @@ struct OrderDetailSheet: View {
                 statusMessage = L10n.t("Print sent to printer")
                 return
             }
-            PrinterManager.print(texts[index]) { result in
+            dependencies.printer.print(texts[index]) { result in
                 DispatchQueue.main.async {
                     switch result {
                     case .success:
@@ -383,16 +386,18 @@ struct OrderDetailSheet: View {
                 await ordersVM.refresh()
                 dismiss()
             } else {
-                statusMessage = L10n.t("Void failed")
+                statusMessage = ordersVM.error ?? L10n.t("Void failed")
             }
         }
     }
 }
 
 #Preview {
-    OrderDetailSheet(order: Order(id: 1, orderNo: "ORD-1", customerName: "", remark: "",
-                                  status: "CONFIRMED", storeServiceTypesId: 1, subTotal: 10000, discountTotal: 0,
-                                  grandTotal: 10000, createdAt: "", orderPayment: nil,
-                                  orderDetails: nil))
-        .environmentObject(OrdersViewModel())
+    let container = DependencyContainer.live()
+    return OrderDetailSheet(order: Order(id: 1, orderNo: "ORD-1", customerName: "", remark: "",
+                                         status: "CONFIRMED", storeServiceTypesId: 1, subTotal: 10000, discountTotal: 0,
+                                         grandTotal: 10000, createdAt: "", orderPayment: nil,
+                                         orderDetails: nil))
+        .environmentObject(container.makeOrdersViewModel())
+        .environment(\.dependencies, container)
 }

@@ -79,6 +79,48 @@ enum PrintUtils {
         return sb
     }
 
+    static func buildKitchenTexts(items: [CartItem], categories: [Category],
+                                  storeServiceTypesId: Int, customer: String,
+                                  remark: String) -> [String] {
+        guard !items.isEmpty else { return [] }
+
+        var productGroups: [Int: (name: String, categoryId: Int, items: [CartItem])] = [:]
+        for item in items {
+            if var group = productGroups[item.productId] {
+                group.items.append(item)
+                productGroups[item.productId] = group
+            } else {
+                productGroups[item.productId] = (item.productName, item.categoryId, [item])
+            }
+        }
+
+        let sortedGroups = productGroups.values.sorted { $0.name < $1.name }
+        let groupsByCategory = Dictionary(grouping: sortedGroups, by: { $0.categoryId })
+        let trimmedRemark = remark.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        return groupsByCategory.keys.sorted().map { categoryId in
+            var sb = ""
+            sb += "KOPI HARMONI - KP\n----------------------------\n"
+            sb += "Type   : \(storeServiceTypesId == 3 ? "TAKE AWAY" : "DINE IN")\n"
+            sb += "Cust : \(customer)\n"
+            if !trimmedRemark.isEmpty { sb += "Note : \(trimmedRemark)\n" }
+            sb += "\n"
+            let name = categories.first(where: { $0.id == categoryId })?.name ?? "CATEGORY \(categoryId)"
+            sb += "== \(name) ==\n"
+            for group in groupsByCategory[categoryId] ?? [] {
+                sb += group.name + "\n"
+                for item in group.items {
+                    sb += "  \(item.skuName) x \(item.quantity)\n"
+                    for customization in item.customizations {
+                        sb += "    - \(customization.displayName)\n"
+                    }
+                }
+            }
+            sb += "----------------------------\n"
+            return sb
+        }
+    }
+
     static func buildKitchenTexts(_ order: Order) -> [String] {
         guard let details = order.orderDetails, !details.isEmpty else { return [] }
         let grouped = Dictionary(grouping: details, by: { $0.categoryId ?? 0 })

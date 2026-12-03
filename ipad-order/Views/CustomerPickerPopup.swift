@@ -11,6 +11,7 @@ import UIKit
 // says "nobody has this number", and the register form is the answer to that.
 
 struct CustomerPickerPopup: View {
+    let customerRepository: CustomerRepository
     @ObservedObject var tab: OrderTab
     /// Binding the customer to the order goes through the form view model, which
     /// owns the idempotency key: a customer change on an already-confirmed order must
@@ -19,11 +20,25 @@ struct CustomerPickerPopup: View {
     var onClear: () -> Void
     var onClose: () -> Void
 
-    @StateObject private var picker = CustomerPickerViewModel()
+    @StateObject private var picker: CustomerPickerViewModel
     @State private var mode: Mode = .search
     @FocusState private var phoneFocused: Bool
 
     private enum Mode { case search, register }
+
+    @MainActor
+    init(tab: OrderTab,
+         customerRepository: CustomerRepository,
+         onSelect: @escaping (Customer) -> Void,
+         onClear: @escaping () -> Void,
+         onClose: @escaping () -> Void) {
+        self.tab = tab
+        self.customerRepository = customerRepository
+        self.onSelect = onSelect
+        self.onClear = onClear
+        self.onClose = onClose
+        _picker = StateObject(wrappedValue: CustomerPickerViewModel(customerRepository: customerRepository))
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -396,11 +411,14 @@ struct CustomerPickerPopup: View {
 }
 
 #Preview {
-    ZStack {
+    let container = DependencyContainer.live()
+    return ZStack {
         Color.black.opacity(0.45).ignoresSafeArea()
         CustomerPickerPopup(tab: OrderTab(id: 1, label: "#001"),
+                            customerRepository: container.customerRepository,
                             onSelect: { _ in },
                             onClear: {},
                             onClose: {})
     }
+    .environment(\.dependencies, container)
 }

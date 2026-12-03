@@ -2,9 +2,13 @@ import Foundation
 import Combine
 
 final class AppSession: ObservableObject {
-    @Published var isLoggedIn = TokenManager.isLoggedIn
+    private let tokenStore: TokenStoring
+    @Published var isLoggedIn: Bool
+    @Published var unsupportedMode: String?
 
-    init() {
+    init(tokenStore: TokenStoring = DefaultTokenStore()) {
+        self.tokenStore = tokenStore
+        self.isLoggedIn = tokenStore.isLoggedIn
         FontLoader.registerFonts()
         NotificationCenter.default.addObserver(forName: .didReceiveNotAuthenticated, object: nil, queue: .main) { [weak self] _ in
             self?.isLoggedIn = false
@@ -16,8 +20,19 @@ final class AppSession: ObservableObject {
     }
 
     func logOut() {
-        TokenManager.clearTokens()
+        tokenStore.clearTokens()
         isLoggedIn = false
+        unsupportedMode = nil
+    }
+
+    func rejectUnsupportedMode(_ mode: String) {
+        tokenStore.clearTokens()
+        isLoggedIn = false
+        unsupportedMode = mode
+    }
+
+    func clearUnsupportedMode() {
+        unsupportedMode = nil
     }
 }
 

@@ -3,6 +3,7 @@ import SwiftUI
 struct OrderFormView: View {
     @EnvironmentObject var formVM: OrderFormViewModel
     @EnvironmentObject var toastManager: ToastManager
+    @Environment(\.dependencies) private var dependencies
     @ObservedObject var tab: OrderTab
 
     @State private var selectedProduct: Product?
@@ -11,7 +12,6 @@ struct OrderFormView: View {
     @State private var showSummary = false
     @State private var showCustomerPicker = false
 
-    private let repository = MenuRepository()
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 4)
 
     var body: some View {
@@ -40,7 +40,12 @@ struct OrderFormView: View {
 
             if showConfirm {
                 Color.black.opacity(0.45).ignoresSafeArea().transition(.opacity)
-                OrderConfirmPopup(tab: tab, existingOrder: nil, onSuccess: nil) {
+                OrderConfirmPopup(tab: tab,
+                                  existingOrder: nil,
+                                  formVM: formVM,
+                                  onSuccess: nil,
+                                  orderRepository: dependencies.orderRepository,
+                                  printer: dependencies.printer) {
                     showConfirm = false
                 }
                 .environmentObject(formVM)
@@ -52,6 +57,7 @@ struct OrderFormView: View {
                 Color.black.opacity(0.45).ignoresSafeArea().transition(.opacity)
                     .onTapGesture { showCustomerPicker = false }
                 CustomerPickerPopup(tab: tab,
+                                    customerRepository: dependencies.customerRepository,
                                     onSelect: { formVM.selectCustomer($0) },
                                     onClear: { formVM.clearCustomer() },
                                     onClose: { showCustomerPicker = false })
@@ -64,7 +70,12 @@ struct OrderFormView: View {
         .animation(.easeOut(duration: 0.2), value: showConfirm)
         .animation(.easeOut(duration: 0.2), value: showSummary)
         .animation(.easeOut(duration: 0.2), value: showCustomerPicker)
-        .task { await loadCategories() }
+        .task { await formVM.loadCategories(for: tab) }
+        .onChange(of: tab.error) { message in
+            if let message, !message.isEmpty {
+                toastManager.show(message, style: .error)
+            }
+        }
     }
 
     // MARK: - Category column (12%)
@@ -82,7 +93,7 @@ struct OrderFormView: View {
                 VStack(spacing: 8) {
                     ForEach(tab.categories) { category in
                         Button {
-                            selectCategory(category)
+                            Task { await formVM.selectCategory(category, for: tab) }
                         } label: {
                             HStack(spacing: 10) {
                                 Text(category.name ?? "")
@@ -142,11 +153,17 @@ struct OrderFormView: View {
                 ScrollView {
                     LazyVGrid(columns: columns, spacing: 10) {
                         ForEach(tab.products) { product in
-                            ProductCard(product: product) { handleProductTap(product) }
+                            ProductCard(product: product) {
+                                Task {
+                                    if await formVM.handleProductTap(product, in: tab) {
+                                        selectedProduct = product
+                                    }
+                                }
+                            }
                                 .onAppear {
                                     // Bottom sentinel: the last few cards trigger the next page.
                                     if product.id == tab.products.suffix(6).first?.id {
-                                        Task { await loadMoreProducts() }
+                                        Task { await formVM.loadMoreProducts(for: tab) }
                                     }
                                 }
                         }
@@ -484,83 +501,18 @@ struct OrderFormView: View {
 
     // MARK: - Actions
 
-    private func loadCategories() async {
-        tab.loadingCategories = true
-        defer { tab.loadingCategories = false }
-        do {
-            tab.categories = try await repository.getCategories()
-            if tab.selectedCategoryId == nil, let first = tab.categories.first { selectCategory(first) }
-        } catch {
-            let msg = error.localizedDescription; tab.error = msg
-            toastManager.show(msg, style: .error)
-        }
-    }
-
-    private func selectCategory(_ category: Category) {
-        tab.selectedCategoryId = category.id
-        Task { await loadProducts(categoryId: category.id) }
-    }
-
-    private func handleProductTap(_ product: Product) {
-        let skus = product.skus ?? []
-        let groups = formVM.customizations(for: product.id)
-        // A product with customizations must go through the picker even when it has
-        // a single SKU — otherwise a required option would be missed and the menu
-        // service would reject the line at confirm.
-        if groups.isEmpty, skus.count == 1, let sku = skus.first {
-            formVM.addToCart(product: product, sku: sku)
-        } else {
-            selectedProduct = product
-        }
-    }
-
-    private func loadProducts(categoryId: Int) async {
-        tab.loadingProducts = true
-        tab.productsNextCursor = nil
-        tab.productsHasMore = true
-        defer { tab.loadingProducts = false }
-        do {
-            let page = try await repository.getProductsPage(categoryId: categoryId)
-            guard tab.selectedCategoryId == categoryId else { return }
-            tab.products = page.products
-            tab.productsNextCursor = page.nextCursor
-            tab.productsHasMore = page.hasMore ?? (page.nextCursor != nil)
-        } catch {
-            let msg = error.localizedDescription; tab.error = msg; toastManager.show(msg, style: .error)
-        }
-    }
-
-    /// Appends the next page of products. A no-op at the end of the list or while a
-    /// page is already in flight, since the bottom sentinel reappears on every scroll.
-    private func loadMoreProducts() async {
-        guard let categoryId = tab.selectedCategoryId,
-              tab.productsHasMore,
-              !tab.loadingMoreProducts,
-              !tab.loadingProducts,
-              let cursor = tab.productsNextCursor else { return }
-        tab.loadingMoreProducts = true
-        defer { tab.loadingMoreProducts = false }
-        do {
-            let page = try await repository.getProductsPage(categoryId: categoryId, beforeId: cursor)
-            guard tab.selectedCategoryId == categoryId else { return }
-            let known = Set(tab.products.map(\.id))
-            tab.products.append(contentsOf: page.products.filter { !known.contains($0.id) })
-            tab.productsNextCursor = page.nextCursor
-            tab.productsHasMore = page.hasMore ?? (page.nextCursor != nil)
-        } catch {
-            // Leave the cursor unadvanced so scrolling again retries.
-            tab.error = L10n.t("Failed to load more: %@", error.localizedDescription)
-        }
-    }
-
     private func printKitchen() {
         guard !tab.items.isEmpty else { toastManager.show(L10n.t("Cart is empty"), style: .info); return }
-        let texts = buildKitchenTexts()
+        let texts = PrintUtils.buildKitchenTexts(items: tab.items,
+                                                 categories: tab.categories,
+                                                 storeServiceTypesId: tab.storeServiceTypesId,
+                                                 customer: tab.customer,
+                                                 remark: tab.remark)
         guard !texts.isEmpty else { return }
         var index = 0
         func printNext() {
             guard index < texts.count else { toastManager.show(L10n.t("Kitchen ticket sent"), style: .success); return }
-            PrinterManager.print(texts[index]) { result in
+            dependencies.printer.print(texts[index]) { result in
                 DispatchQueue.main.async {
                     switch result {
                     case .success: index += 1; printNext()
@@ -572,33 +524,12 @@ struct OrderFormView: View {
         printNext()
     }
 
-    private func buildKitchenTexts() -> [String] {
-        guard !groupedItems.isEmpty else { return [] }
-        let grouped = Dictionary(grouping: groupedItems, by: { $0.items.first?.categoryId ?? 0 })
-        let sortedGroups = grouped.sorted(by: { $0.key < $1.key })
-        return sortedGroups.map { group in
-            var sb = ""
-            sb += "KOPI HARMONI - KP\n----------------------------\n"
-            sb += "Type   : \(tab.storeServiceTypesId == 3 ? "TAKE AWAY" : "DINE IN")\n"
-            sb += "Cust : \(tab.customer)\n"
-            if !tab.remark.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { sb += "Note : \(tab.remark)\n" }
-            sb += "\n"
-            let name = tab.categories.first(where: { $0.id == group.key })?.name ?? "CATEGORY \(group.key)"
-            sb += "== \(name) ==\n"
-            for cg in group.value {
-                sb += cg.productName + "\n"
-                for i in cg.items {
-                    sb += "  \(i.skuName) x \(i.quantity)\n"
-                    for c in i.customizations { sb += "    - \(c.displayName)\n" }
-                }
-            }
-            sb += "----------------------------\n"
-            return sb
-        }
-    }
 }
 
 #Preview {
-    OrderFormView(tab: OrderTab(id: 1, label: "#001"))
-        .environmentObject(OrderFormViewModel())
+    let container = DependencyContainer.live()
+    return OrderFormView(tab: OrderTab(id: 1, label: "#001"))
+        .environmentObject(container.makeOrderFormViewModel())
+        .environmentObject(ToastManager())
+        .environment(\.dependencies, container)
 }

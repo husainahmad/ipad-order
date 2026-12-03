@@ -1,14 +1,22 @@
 import SwiftUI
 
 struct LoginView: View {
+    let container: DependencyContainer
     @EnvironmentObject var session: AppSession
-    @StateObject private var viewModel = LoginViewModel()
+    @StateObject private var viewModel: LoginViewModel
 
     @State private var username = ""
     @State private var password = ""
+    @State private var showDeviceAddressDialog = false
     @FocusState private var focusedField: Field?
 
     private enum Field { case username, password }
+
+    @MainActor
+    init(container: DependencyContainer) {
+        self.container = container
+        _viewModel = StateObject(wrappedValue: container.makeLoginViewModel())
+    }
 
     var body: some View {
         ZStack {
@@ -117,6 +125,17 @@ struct LoginView: View {
                 .frame(width: 440)
             }
             .dismissKeyboardOnTap()
+
+            DeviceAddressDialog(isPresented: $showDeviceAddressDialog)
+        }
+        .onChange(of: viewModel.needsDeviceAddress) { needs in
+            if needs { showDeviceAddressDialog = true }
+        }
+        .onChange(of: showDeviceAddressDialog) { shown in
+            if !shown { viewModel.needsDeviceAddress = false }
+        }
+        .onChange(of: viewModel.unsupportedMode) { mode in
+            if let mode { session.rejectUnsupportedMode(mode) }
         }
     }
 
@@ -133,6 +152,9 @@ struct LoginView: View {
                 Image(systemName: "cup.and.saucer.fill")
                     .font(.system(size: 46))
                     .foregroundColor(.white)
+                    .onTapGesture(count: 2) {
+                        showDeviceAddressDialog = true
+                    }
             }
 
             VStack(spacing: 2) {
@@ -157,6 +179,84 @@ struct LoginView: View {
     }
 }
 
+struct UnsupportedDeviceModeView: View {
+    @EnvironmentObject var session: AppSession
+    @Environment(\.dependencies) private var dependencies
+
+    let mode: String
+
+    @State private var showDeviceAddressDialog = false
+
+    var body: some View {
+        ZStack {
+            Color.posLoginGradient.ignoresSafeArea()
+
+            VStack(spacing: 16) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 42))
+                    .foregroundColor(.white.opacity(0.9))
+
+                Text("Device mode not supported")
+                    .font(.system(size: 24, weight: .bold))
+                    .foregroundColor(.white)
+                    .multilineTextAlignment(.center)
+
+                Text(L10n.t("This device is configured as %@. This app only supports Quick Order devices.", modeLabel(mode)))
+                    .font(.system(size: 15))
+                    .foregroundColor(.white.opacity(0.9))
+                    .multilineTextAlignment(.center)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(L10n.t("Current mode: %@", modeLabel(mode)))
+                    Text(L10n.t("Device address: %@", dependencies.deviceAddressStore.address))
+                }
+                .font(.system(size: 13))
+                .foregroundColor(.white.opacity(0.8))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+                .background(Color.white.opacity(0.12))
+                .cornerRadius(12)
+
+                HStack(spacing: 12) {
+                    Button {
+                        showDeviceAddressDialog = true
+                    } label: {
+                        Text("Change device address")
+                    }
+                    .buttonStyle(PosButtonStyle(filled: true))
+
+                    Button {
+                        session.clearUnsupportedMode()
+                    } label: {
+                        Text("Back to sign in")
+                    }
+                    .buttonStyle(PosButtonStyle(filled: false))
+                }
+                .padding(.top, 8)
+            }
+            .padding(32)
+            .frame(width: min(520, UIScreen.main.bounds.width - 64))
+        }
+        .overlay(DeviceAddressDialog(isPresented: $showDeviceAddressDialog))
+        .onChange(of: showDeviceAddressDialog) { shown in
+            if !shown { session.clearUnsupportedMode() }
+        }
+    }
+
+    private func modeLabel(_ mode: String) -> String {
+        switch DeviceMode.from(mode) {
+        case .cashierPOS?: return L10n.t("Device mode Cashier POS")
+        case .tableOrder?: return L10n.t("Device mode Table Order")
+        case .selfOrderKiosk?: return L10n.t("Device mode Self Order Kiosk")
+        case .quickOrder?: return L10n.t("Device mode Quick Order")
+        default: return mode.isEmpty ? L10n.t("Unknown") : mode
+        }
+    }
+}
+
 #Preview {
-    LoginView().environmentObject(AppSession())
+    let container = DependencyContainer.live()
+    return LoginView(container: container)
+        .environmentObject(AppSession(tokenStore: container.tokenStore))
+        .environment(\.dependencies, container)
 }

@@ -7,13 +7,13 @@ import SwiftUI
 struct OrdersView: View {
     @EnvironmentObject var ordersVM: OrdersViewModel
     @EnvironmentObject var session: AppSession
+    @Environment(\.dependencies) private var dependencies
 
     @State private var selectedOrder: Order?
     @State private var showSalesReport = false
     @State private var showDailyReport = false
     @State private var showSettings = false
     @State private var showSettlement = false
-    @State private var settlement: Settlement?
 
     @State private var searchText = ""
     @State private var selectedFilter: OrderFilter = .all
@@ -106,11 +106,15 @@ struct OrdersView: View {
         .sheet(item: $selectedOrder) { order in
             OrderDetailSheet(order: order)
         }
-        .sheet(isPresented: $showSalesReport) { SalesReportView() }
-        .sheet(isPresented: $showDailyReport) { DailyReportView() }
-        .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(isPresented: $showSalesReport) {
+            SalesReportView(reportRepository: dependencies.reportRepository)
+        }
+        .sheet(isPresented: $showDailyReport) {
+            DailyReportView(reportRepository: dependencies.reportRepository)
+        }
+        .sheet(isPresented: $showSettings) { SettingsView(container: dependencies) }
         .sheet(isPresented: $showSettlement) {
-            if let s = settlement { SettlementSheet(settlement: s) }
+            if let s = ordersVM.settlement { SettlementSheet(settlement: s) }
         }
         .onAppear { Task { await ordersVM.loadOrders() } }
         .dismissKeyboardOnTap()
@@ -246,16 +250,17 @@ struct OrdersView: View {
 
     private func loadSettlement() {
         Task {
-            if let s = await ordersVM.loadSettlement() {
-                settlement = s; showSettlement = true
-                PrinterManager.print(PrintUtils.buildSettlementPrintText(s)) { _ in }
+            if await ordersVM.loadSettlement() != nil {
+                showSettlement = true
             }
         }
     }
 }
 
 #Preview {
-    OrdersView()
-        .environmentObject(OrdersViewModel())
-        .environmentObject(AppSession())
+    let container = DependencyContainer.live()
+    return OrdersView()
+        .environmentObject(container.makeOrdersViewModel())
+        .environmentObject(AppSession(tokenStore: container.tokenStore))
+        .environment(\.dependencies, container)
 }

@@ -2,7 +2,7 @@ import SwiftUI
 
 struct DailyReportView: View {
     @Environment(\.dismiss) var dismiss
-    @StateObject private var viewModel = DailyReportViewModel()
+    @StateObject private var viewModel: DailyReportViewModel
 
     @State private var startDate = TimeUtils.todayDate()
     @State private var endDate = TimeUtils.todayDate()
@@ -15,6 +15,11 @@ struct DailyReportView: View {
         f.locale = Locale(identifier: "en_US_POSIX")
         return f
     }()
+
+    @MainActor
+    init(reportRepository: ReportRepository) {
+        _viewModel = StateObject(wrappedValue: DailyReportViewModel(reportRepository: reportRepository))
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -276,5 +281,5 @@ private struct DailyReportRowView: View {
 }
 
 #Preview {
-    DailyReportView()
+    DailyReportView(reportRepository: DependencyContainer.live().reportRepository)
 }

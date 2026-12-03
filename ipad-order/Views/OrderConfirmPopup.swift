@@ -6,17 +6,17 @@ import UIKit
 // No .sheet, no GeometryReader width, single white surface (no outer cream nesting).
 
 struct OrderConfirmPopup: View {
-    @EnvironmentObject var formVM: OrderFormViewModel
     @EnvironmentObject var toastManager: ToastManager
+    @Environment(\.dependencies) private var dependencies
     @ObservedObject var tab: OrderTab
     let existingOrder: Order?
+    let formVM: OrderFormViewModel?
     let onSuccess: (() -> Void)?
     var onClose: () -> Void
 
     @State private var selectedPayment = 1
     @State private var cashReceived = 0.0
-    @State private var statusMessage: String?
-    @State private var working = false
+    @StateObject private var paymentVM: PaymentViewModel
 
     /// Which order-detail field is open for editing, right here in the dialog. Editing
     /// used to close the dialog and send the cashier back to the cart, which threw away
@@ -26,6 +26,23 @@ struct OrderConfirmPopup: View {
 
     private enum EditField: Hashable { case service, customer, discount, note }
 
+    @MainActor
+    init(tab: OrderTab,
+         existingOrder: Order?,
+         formVM: OrderFormViewModel?,
+         onSuccess: (() -> Void)?,
+         orderRepository: OrderRepository,
+         printer: Printing,
+         onClose: @escaping () -> Void) {
+        self.tab = tab
+        self.existingOrder = existingOrder
+        self.formVM = formVM
+        self.onSuccess = onSuccess
+        self.onClose = onClose
+        _paymentVM = StateObject(wrappedValue: PaymentViewModel(orderRepository: orderRepository,
+                                                                printer: printer))
+    }
+
     private let denominations: [Double] = [1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000]
 
     private var isCartMode: Bool { existingOrder == nil }
@@ -33,7 +50,7 @@ struct OrderConfirmPopup: View {
     /// A cart-mode payment can only go ahead on an order that is currently confirmed.
     /// Any edit clears that order (see `invalidatePendingOrder`), so the footer has to
     /// confirm again before paying rather than paying the pre-edit version.
-    private var needsReconfirm: Bool { isCartMode && formVM.confirmedOrder == nil }
+    private var needsReconfirm: Bool { isCartMode && formVM?.confirmedOrder == nil }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -58,11 +75,11 @@ struct OrderConfirmPopup: View {
                     .background(Color.posSurface)
                     footer
                 }
-                .disabled(working)
-                .opacity(working ? 0.45 : 1)
-                .animation(.easeInOut(duration: 0.2), value: working)
+                .disabled(paymentVM.working)
+                .opacity(paymentVM.working ? 0.45 : 1)
+                .animation(.easeInOut(duration: 0.2), value: paymentVM.working)
 
-                if working {
+                if paymentVM.working {
                     ZStack {
                         Color.posSurface.opacity(0.82)
                         VStack(spacing: 14) {
@@ -92,12 +109,13 @@ struct OrderConfirmPopup: View {
                         .onTapGesture { showCustomerPicker = false }
                     CustomerPickerPopup(
                         tab: tab,
+                        customerRepository: dependencies.customerRepository,
                         onSelect: { customer in
-                            formVM.selectCustomer(customer)
+                            formVM?.selectCustomer(customer)
                             editingField = nil
                         },
                         onClear: {
-                            formVM.clearCustomer()
+                            formVM?.clearCustomer()
                             editingField = nil
                         },
                         onClose: { showCustomerPicker = false }
@@ -112,7 +130,7 @@ struct OrderConfirmPopup: View {
         .background(Color.posSurface)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shadow(color: Color.black.opacity(0.18), radius: 24, x: 0, y: 10)
-        .animation(.easeInOut(duration: 0.2), value: working)
+        .animation(.easeInOut(duration: 0.2), value: paymentVM.working)
         .animation(.easeInOut(duration: 0.16), value: editingField)
         .animation(.easeInOut(duration: 0.2), value: showCustomerPicker)
         .dismissKeyboardOnTap()
@@ -316,7 +334,7 @@ struct OrderConfirmPopup: View {
                         .font(.system(size: 13, weight: .medium)).foregroundColor(.posTextPrimary)
                         .tint(.posAccent).keyboardType(.numberPad)
                     if discountValue > 0 {
-                        Button { formVM.setDiscount("0") } label: {
+                        Button { formVM?.setDiscount("0") } label: {
                             Image(systemName: "xmark.circle.fill").font(.system(size: 13)).foregroundColor(.posTextSecondary)
                         }.buttonStyle(.plain)
                     }
@@ -365,7 +383,7 @@ struct OrderConfirmPopup: View {
         return Button {
             // Routed through the view model so a service change invalidates the
             // pending order like any other cart edit does.
-            formVM.setStoreServiceType(id)
+            formVM?.setStoreServiceType(id)
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: icon).font(.system(size: 14)).foregroundColor(selected ? .posAccent : .posGrayButton)
@@ -392,7 +410,7 @@ struct OrderConfirmPopup: View {
                     Color.clear.frame(height: 230).overlay(Text(LocalizedStringKey(selectedPayment == 2 ? "Scan QR Code" : "Tap card on reader")).font(.system(size: 12)).foregroundColor(.posTextSecondary))
                 }
             }.frame(height: 230).animation(.easeInOut(duration: 0.15), value: selectedPayment)
-            if let status = statusMessage { Text(status).font(.system(size: 13)).foregroundColor(.posStatusVoid).frame(maxWidth: .infinity, alignment: .leading) }
+            if let status = paymentVM.statusMessage { Text(status).font(.system(size: 13)).foregroundColor(.posStatusVoid).frame(maxWidth: .infinity, alignment: .leading) }
         }.padding(16).background(Color.posBgLight).cornerRadius(8)
     }
 
@@ -456,7 +474,7 @@ struct OrderConfirmPopup: View {
             Spacer()
             Button(LocalizedStringKey(needsReconfirm ? "Confirm & Pay" : "Pay")) { pay() }
                 .buttonStyle(PosButtonStyle(filled: true))
-                .disabled(working)
+                .disabled(paymentVM.working)
         }.padding(12).background(Color.posSurface).overlay(Rectangle().fill(Color.posDivider).frame(height: 1), alignment: .top)
     }
 
@@ -515,79 +533,66 @@ struct OrderConfirmPopup: View {
     /// idempotency key and drops the stale confirmed order after a change.
     private var confirmDiscountBinding: Binding<String> {
         Binding(get: { tab.discount },
-                set: { formVM.setDiscount(CurrencyUtils.formatWholeInput($0)) })
+                set: { formVM?.setDiscount(CurrencyUtils.formatWholeInput($0)) })
     }
 
     private var confirmRemarkBinding: Binding<String> {
-        Binding(get: { tab.remark }, set: { formVM.setRemark($0) })
+        Binding(get: { tab.remark }, set: { formVM?.setRemark($0) })
     }
 
     /// Pays the order. In cart mode an edit leaves no confirmed order behind, so the
     /// sale is confirmed again first — paying the pre-edit version would drop the
     /// change the cashier just made.
     private func pay() {
-        guard !working else { return }
-        if selectedPayment == 1, cashReceived < totalValue {
-            statusMessage = L10n.t("Insufficient cash entered!")
-            toastManager.show(L10n.t("Insufficient cash entered!"), style: .error)
-            return
-        }
-        if isCartMode, formVM.confirmedOrder == nil {
+        guard !paymentVM.working else { return }
+        if isCartMode, formVM?.confirmedOrder == nil {
             reconfirmThenPay()
             return
         }
-        guard let orderToPay = existingOrder ?? formVM.confirmedOrder else {
-            statusMessage = L10n.t("No confirmed order to pay")
+        guard let orderToPay = existingOrder ?? formVM?.confirmedOrder else {
+            paymentVM.setStatus(L10n.t("No confirmed order to pay"))
             toastManager.show(L10n.t("No confirmed order"), style: .error)
             return
         }
-        statusMessage = nil
-        withAnimation(.easeInOut(duration: 0.2)) { working = true }
+
+        paymentVM.setStatus(nil)
         Task {
-            do {
-                let request = PaymentRequest(orderId: orderToPay.id, paymentId: selectedPayment)
-                let paidOrder = try await APIClient.shared.payOrder(request)
-                PrinterManager.print(PrintUtils.buildReceiptText(paidOrder)) { _ in }
-                await MainActor.run {
-                    withAnimation(.easeInOut(duration: 0.2)) { working = false }
-                    toastManager.show(L10n.t("Payment successful"), style: .success)
-                    onClose()
-                    if isCartMode {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) {
-                            _ = formVM.removeActiveTab()
-                        }
-                    } else {
-                        onSuccess?()
+            let paidOrder = await paymentVM.pay(orderId: orderToPay.id,
+                                                paymentId: selectedPayment,
+                                                cashReceived: cashReceived,
+                                                totalValue: totalValue)
+            if paidOrder != nil {
+                toastManager.show(L10n.t("Payment successful"), style: .success)
+                onClose()
+                if isCartMode {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) {
+                        _ = formVM?.removeActiveTab()
                     }
+                } else {
+                    onSuccess?()
                 }
-            } catch {
-                await MainActor.run {
-                    withAnimation(.easeInOut(duration: 0.2)) { working = false }
-                    let msg = L10n.t("Payment failed: %@", error.localizedDescription)
-                    statusMessage = msg
-                    toastManager.show(msg, style: .error)
-                }
+            } else {
+                let message = paymentVM.statusMessage ?? L10n.t("Payment failed: %@", "")
+                toastManager.show(message, style: .error)
             }
         }
     }
 
     private func reconfirmThenPay() {
-        guard !working else { return }
-        statusMessage = nil
-        withAnimation(.easeInOut(duration: 0.2)) { working = true }
+        guard let formVM, !paymentVM.working else { return }
+        paymentVM.setStatus(nil)
+        paymentVM.working = true
         Task {
             let success = await formVM.confirmOrder(customerName: tab.customer,
                                                     discount: CurrencyUtils.digitsOnly(tab.discount),
                                                     remark: tab.remark)
-            await MainActor.run {
-                withAnimation(.easeInOut(duration: 0.2)) { working = false }
-                if success {
-                    pay()
-                } else {
-                    let msg = formVM.error ?? L10n.t("Could not confirm the updated order")
-                    statusMessage = msg
-                    toastManager.show(msg, style: .error)
-                }
+            paymentVM.working = false
+            if success {
+                pay()
+            } else {
+                let message = formVM.error ?? L10n.t("Could not confirm the updated order")
+                paymentVM.setStatus(message)
+                toastManager.show(message, style: .error)
             }
         }
     }

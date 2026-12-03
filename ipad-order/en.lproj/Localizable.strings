@@ -267,6 +267,9 @@
 "Confirm order failed: HTTP %d" = "Confirm order failed: HTTP %d";
 "Unicode print failed: %@" = "Unicode print failed: %@";
 "Void failed" = "Void failed";
+"Void failed: HTTP %d" = "Void failed: HTTP %d";
+"Could not save open orders" = "Could not save open orders";
+"Could not restore open orders" = "Could not restore open orders";
 "Could not confirm the updated order" = "Could not confirm the updated order";
 
 /* Dialogs */
@@ -274,3 +277,27 @@
 "Close this order? This will remove the order." = "Close this order? This will remove the order.";
 "Void order?" = "Void order?";
 "The app and printed receipts use this language." = "The app and printed receipts use this language.";
+
+/* Device address */
+"Device Address" = "Device Address";
+"Unique address used to identify this iPad" = "Unique address used to identify this iPad";
+"Unique address / IMEI" = "Unique address / IMEI";
+"Stored only on this iPad." = "Stored only on this iPad.";
+"Enter a device address" = "Enter a device address";
+"Not set" = "Not set";
+"Save" = "Save";
+"Set the device address before signing in" = "Set the device address before signing in";
+"Device validation failed: %@" = "Device validation failed: %@";
+
+/* Device mode */
+"Unknown" = "Unknown";
+"Device mode Cashier POS" = "Cashier POS";
+"Device mode Table Order" = "Table Order";
+"Device mode Self Order Kiosk" = "Self Order Kiosk";
+"Device mode Quick Order" = "Quick Order";
+"Device mode not supported" = "Device mode not supported";
+"This device is configured as %@. This app only supports Quick Order devices." = "This device is configured as %@. This app only supports Quick Order devices.";
+"Current mode: %@" = "Current mode: %@";
+"Device address: %@" = "Device address: %@";
+"Change device address" = "Change device address";
+"Back to sign in" = "Back to sign in";

@@ -265,6 +265,9 @@
 "Confirm order failed: HTTP %d" = "Konfirmasi pesanan gagal: HTTP %d";
 "Unicode print failed: %@" = "Cetak Unicode gagal: %@";
 "Void failed" = "Pembatalan gagal";
+"Void failed: HTTP %d" = "Pembatalan gagal: HTTP %d";
+"Could not save open orders" = "Tidak dapat menyimpan pesanan terbuka";
+"Could not restore open orders" = "Tidak dapat memulihkan pesanan terbuka";
 "Could not confirm the updated order" = "Tidak dapat mengonfirmasi pesanan yang diperbarui";
 
 /* Dialogs */
@@ -272,3 +275,27 @@
 "Close this order? This will remove the order." = "Tutup pesanan ini? Pesanan akan dihapus.";
 "Void order?" = "Batalkan pesanan?";
 "The app and printed receipts use this language." = "Aplikasi dan struk cetak menggunakan bahasa ini.";
+
+/* Device address */
+"Device Address" = "Alamat Perangkat";
+"Unique address used to identify this iPad" = "Alamat unik untuk mengidentifikasi iPad ini";
+"Unique address / IMEI" = "Alamat unik / IMEI";
+"Stored only on this iPad." = "Hanya disimpan di iPad ini.";
+"Enter a device address" = "Masukkan alamat perangkat";
+"Not set" = "Belum diatur";
+"Save" = "Simpan";
+"Set the device address before signing in" = "Atur alamat perangkat sebelum masuk";
+"Device validation failed: %@" = "Validasi perangkat gagal: %@";
+
+/* Device mode */
+"Unknown" = "Tidak diketahui";
+"Device mode Cashier POS" = "Kasir POS";
+"Device mode Table Order" = "Pesanan Meja";
+"Device mode Self Order Kiosk" = "Kios Pesan Mandiri";
+"Device mode Quick Order" = "Pesanan Cepat";
+"Device mode not supported" = "Mode perangkat tidak didukung";
+"This device is configured as %@. This app only supports Quick Order devices." = "Perangkat ini dikonfigurasi sebagai %@. Aplikasi ini hanya mendukung perangkat Pesanan Cepat.";
+"Current mode: %@" = "Mode saat ini: %@";
+"Device address: %@" = "Alamat perangkat: %@";
+"Change device address" = "Ubah alamat perangkat";
+"Back to sign in" = "Kembali ke halaman masuk";

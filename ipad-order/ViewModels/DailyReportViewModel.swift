@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 
+@MainActor
 final class DailyReportViewModel: ObservableObject {
 
     struct Row: Identifiable {
@@ -17,28 +18,31 @@ final class DailyReportViewModel: ObservableObject {
     @Published var rows: [Row] = []
     @Published var volume: OrderVolume?
 
-    @MainActor
+    private let reportRepository: ReportRepository
+
+    init(reportRepository: ReportRepository) {
+        self.reportRepository = reportRepository
+    }
+
     func load(startDate: String, endDate: String) async {
         loading = true
         defer { loading = false }
-        let start = startDate + "T00:00:00"
-        let end = endDate + "T23:59:59"
+        let start = ReportDateRange.fullDay(startDate)
+        let end = ReportDateRange.fullDay(endDate)
         do {
-            let data = try await APIClient.shared.dailyReport(start: start, end: end)
+            let data = try await reportRepository.dailyReport(start: start.start, end: end.end)
             rows = Self.flatten(data)
             error = nil
-        } catch let apiError as ApiError {
-            if case .http(let code) = apiError {
-                self.error = L10n.t("Failed to load report: HTTP %d", code)
-            } else {
-                self.error = apiError.localizedDescription
-            }
         } catch {
-            self.error = L10n.t("Network error: %@", error.localizedDescription)
+            self.error = ApiErrorPresenter.message(for: error, httpFormat: "Failed to load report: HTTP %d")
         }
 
-        if let volume = try? await APIClient.shared.orderVolume(start: start, end: end) {
-            self.volume = volume
+        do {
+            self.volume = try await reportRepository.orderVolume(start: start.start, end: end.end)
+        } catch {
+            if self.error == nil {
+                self.error = ApiErrorPresenter.message(for: error, httpFormat: "Failed to load report: HTTP %d")
+            }
         }
     }
 

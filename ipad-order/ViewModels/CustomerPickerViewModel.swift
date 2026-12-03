@@ -35,8 +35,13 @@ final class CustomerPickerViewModel: ObservableObject {
     /// is the moment registering is obviously the next step.
     @Published private(set) var searchedPhone = ""
 
+    private let customerRepository: CustomerRepository
     private var searchTask: Task<Void, Never>?
     private let debounceNanos: UInt64 = 300_000_000
+
+    init(customerRepository: CustomerRepository) {
+        self.customerRepository = customerRepository
+    }
 
     var canRegister: Bool {
         !newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -90,7 +95,7 @@ final class CustomerPickerViewModel: ObservableObject {
         searchError = nil
         defer { searching = false }
         do {
-            let page = try await APIClient.shared.searchCustomers(term)
+            let page = try await customerRepository.searchCustomers(term, page: 0, size: 20)
             guard !Task.isCancelled else { return }
             // The service matches name/phone/email with LIKE, so a short number can
             // drag in unrelated people. Keep only rows whose phone contains the
@@ -107,7 +112,7 @@ final class CustomerPickerViewModel: ObservableObject {
             guard !Task.isCancelled else { return }
             results = []
             hasSearched = true
-            searchError = message(for: error)
+            searchError = ApiErrorPresenter.customerMessage(for: error)
         }
     }
 
@@ -147,7 +152,7 @@ final class CustomerPickerViewModel: ObservableObject {
             let request = CreateCustomerRequest(name: name,
                                                phone: phone,
                                                email: email.isEmpty ? nil : email)
-            let customer = try await APIClient.shared.createCustomer(request)
+            let customer = try await customerRepository.createCustomer(request)
             // The new customer is the search result now, so the list stays truthful
             // if the teller backs out of the form and looks again.
             results = [customer]
@@ -155,17 +160,8 @@ final class CustomerPickerViewModel: ObservableObject {
             searchedPhone = phone
             return customer
         } catch {
-            registerError = message(for: error)
+            registerError = ApiErrorPresenter.customerMessage(for: error)
             return nil
         }
-    }
-
-    private func message(for error: Error) -> String {
-        if let apiError = error as? ApiError {
-            if case .server(_, let message) = apiError { return message }
-            if case .http(let code) = apiError { return L10n.t("Request failed: HTTP %d", code) }
-            return apiError.localizedDescription
-        }
-        return error.localizedDescription
     }
 }

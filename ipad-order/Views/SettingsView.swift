@@ -2,18 +2,13 @@ import SwiftUI
 import CoreBluetooth
 
 struct SettingsView: View {
+    let container: DependencyContainer
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var session: AppSession
     @EnvironmentObject var themeManager: ThemeManager
 
-    @State private var serverHost = ConfigManager.host
-    @State private var serverPort = String(ConfigManager.port)
-    @State private var serverStatus = ""
-
-    @State private var printerType = PrinterManager.type
-    @State private var printerAddress = PrinterManager.address
-    @State private var printerPort = String(PrinterManager.port)
-    @State private var printerStatus = ""
+    @State private var showDeviceAddressDialog = false
+    @StateObject private var viewModel: SettingsViewModel
 
     @ObservedObject private var printerManager = PrinterManager.shared
     @AppStorage("app_language") private var appLanguage = AppLanguage.system
@@ -22,6 +17,15 @@ struct SettingsView: View {
         (AppLanguage.english, "English"),
         (AppLanguage.indonesian, "Bahasa Indonesia")
     ]
+
+    @MainActor
+    init(container: DependencyContainer) {
+        self.container = container
+        _viewModel = StateObject(wrappedValue: SettingsViewModel(appConfig: container.appConfig,
+                                                                tokenStore: container.tokenStore,
+                                                                deviceAddressStore: container.deviceAddressStore,
+                                                                printer: container.printer))
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -34,6 +38,7 @@ struct SettingsView: View {
 
                     appLanguageCard
 
+                    deviceCard
                     serverCard
                     printerCard
 
@@ -53,6 +58,7 @@ struct SettingsView: View {
         }
         .background(Color.posBgLight)
         .dismissKeyboardOnTap()
+        .overlay(DeviceAddressDialog(isPresented: $showDeviceAddressDialog))
     }
 
     private var header: some View {
@@ -89,18 +95,18 @@ struct SettingsView: View {
                 Circle()
                     .fill(Color.posPrimaryGradient)
                     .frame(width: 52, height: 52)
-                Text(String(TokenManager.username.prefix(1)).uppercased())
+                Text(String(viewModel.username.prefix(1)).uppercased())
                     .font(.system(size: 22, weight: .bold))
                     .foregroundColor(.white)
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text(TokenManager.username)
+                Text(viewModel.username)
                     .font(.system(size: 18, weight: .bold))
                     .foregroundColor(.posTextPrimary)
-                Text("Store : \(TokenManager.storeName)")
+                Text("Store : \(viewModel.storeName)")
                     .font(.system(size: 14))
                     .foregroundColor(.posTextSecondary)
-                Text("Brand : \(TokenManager.brandName)")
+                Text("Brand : \(viewModel.brandName)")
                     .font(.system(size: 14))
                     .foregroundColor(.posTextSecondary)
             }
@@ -197,6 +203,40 @@ struct SettingsView: View {
         .posCard()
     }
 
+    private var deviceCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "iphone")
+                    .font(.system(size: 16))
+                    .foregroundColor(.posPrimary)
+                Text("Device Address")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundColor(.posPrimary)
+            }
+
+            HStack(spacing: 10) {
+                Text(viewModel.deviceAddress.isEmpty ? L10n.t("Not set") : viewModel.deviceAddress)
+                    .font(.system(size: 14))
+                    .foregroundColor(viewModel.deviceAddress.isEmpty ? .posTextSecondary : .posTextPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer()
+                Button("Edit") {
+                    showDeviceAddressDialog = true
+                }
+                .buttonStyle(PosButtonStyle(filled: false, outlineColor: .posPrimary))
+                .frame(width: 96)
+            }
+        }
+        .posCard()
+        .onAppear {
+            viewModel.refreshDeviceAddress()
+        }
+        .onChange(of: showDeviceAddressDialog) { shown in
+            if !shown { viewModel.refreshDeviceAddress() }
+        }
+    }
+
     private var serverCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
@@ -212,7 +252,7 @@ struct SettingsView: View {
                 Image(systemName: "network")
                     .font(.system(size: 14))
                     .foregroundColor(.posTextSecondary)
-                TextField("Host (e.g. 103.150.197.7)", text: $serverHost)
+                TextField("Host (e.g. 103.150.197.7)", text: $viewModel.serverHost)
             }
             .padding(.horizontal, 14)
             .frame(height: 48)
@@ -223,7 +263,7 @@ struct SettingsView: View {
                 Image(systemName: "number")
                     .font(.system(size: 14))
                     .foregroundColor(.posTextSecondary)
-                TextField("Port (default 8080)", text: $serverPort)
+                TextField("Port (default 8080)", text: $viewModel.serverPort)
                     .keyboardType(.numberPad)
             }
             .padding(.horizontal, 14)
@@ -232,12 +272,12 @@ struct SettingsView: View {
             .cornerRadius(10)
 
             Button("Save Server") {
-                saveServer()
+                viewModel.saveServer()
             }
             .buttonStyle(PosButtonStyle(filled: true))
 
-            if !serverStatus.isEmpty {
-                Text(serverStatus)
+            if !viewModel.serverStatus.isEmpty {
+                Text(viewModel.serverStatus)
                     .font(.system(size: 13))
                     .foregroundColor(.posStatusPaid)
             }
@@ -255,7 +295,7 @@ struct SettingsView: View {
                     .font(.system(size: 16, weight: .bold))
                     .foregroundColor(.posPrimary)
                 Spacer()
-                Picker("", selection: $printerType) {
+                Picker("", selection: $viewModel.printerType) {
                     Text("Network").tag(PrinterManager.typeNetwork)
                     Text("Bluetooth").tag(PrinterManager.typeBluetooth)
                 }
@@ -263,21 +303,15 @@ struct SettingsView: View {
                 .frame(width: 240)
             }
 
-            if printerType == PrinterManager.typeBluetooth {
+            if viewModel.printerType == PrinterManager.typeBluetooth {
                 bluetoothPrinterContent
             } else {
                 networkPrinterContent
             }
         }
         .posCard()
-        .onAppear {
-            printerType = PrinterManager.type
-        }
-        .onChange(of: printerType) { newType in
-            PrinterManager.save(type: newType,
-                                address: PrinterManager.address,
-                                port: PrinterManager.port,
-                                name: PrinterManager.savedPrinterName)
+        .onChange(of: viewModel.printerType) { _ in
+            viewModel.savePrinterType()
         }
     }
 
@@ -373,18 +407,18 @@ struct SettingsView: View {
             .buttonStyle(PosButtonStyle(filled: true))
 
             Button("Test Print") {
-                testPrint()
+                viewModel.testPrint()
             }
             .buttonStyle(PosButtonStyle(filled: false, outlineColor: .posBlueAction))
         }
 
         Button("Test Unicode (58mm) — JP/CN/KR/AR") {
-            testUnicode()
+            viewModel.testUnicode()
         }
         .buttonStyle(PosButtonStyle(filled: false, outlineColor: .posPrimary))
 
-        if !printerStatus.isEmpty {
-            Text(printerStatus)
+        if !viewModel.printerStatus.isEmpty {
+            Text(viewModel.printerStatus)
                 .font(.system(size: 13))
                 .foregroundColor(.posStatusPaid)
         }
@@ -401,7 +435,7 @@ struct SettingsView: View {
             Image(systemName: "globe")
                 .font(.system(size: 14))
                 .foregroundColor(.posTextSecondary)
-            TextField("Address (IP)", text: $printerAddress)
+            TextField("Address (IP)", text: $viewModel.printerAddress)
                 .keyboardType(.numbersAndPunctuation)
         }
         .padding(.horizontal, 14)
@@ -413,7 +447,7 @@ struct SettingsView: View {
             Image(systemName: "number")
                 .font(.system(size: 14))
                 .foregroundColor(.posTextSecondary)
-            TextField("Port (network, default 9100)", text: $printerPort)
+            TextField("Port (network, default 9100)", text: $viewModel.printerPort)
                 .keyboardType(.numberPad)
         }
         .padding(.horizontal, 14)
@@ -423,23 +457,23 @@ struct SettingsView: View {
 
         HStack(spacing: 10) {
             Button("Save Printer") {
-                savePrinter()
+                viewModel.savePrinter()
             }
             .buttonStyle(PosButtonStyle(filled: true))
 
             Button("Test Print") {
-                testPrint()
+                viewModel.testPrint()
             }
             .buttonStyle(PosButtonStyle(filled: false, outlineColor: .posBlueAction))
         }
 
         Button("Test Unicode (58mm) — JP/CN/KR/AR") {
-            testUnicode()
+            viewModel.testUnicode()
         }
         .buttonStyle(PosButtonStyle(filled: false, outlineColor: .posPrimary))
 
-        if !printerStatus.isEmpty {
-            Text(printerStatus)
+        if !viewModel.printerStatus.isEmpty {
+            Text(viewModel.printerStatus)
                 .font(.system(size: 13))
                 .foregroundColor(.posStatusPaid)
         }
@@ -476,70 +510,15 @@ struct SettingsView: View {
     }
 
     private func connectBluetooth(to peripheral: CBPeripheral) {
-        printerStatus = L10n.t("Connecting to %@...", peripheral.name ?? L10n.t("Printer"))
+        viewModel.printerStatus = L10n.t("Connecting to %@...", peripheral.name ?? L10n.t("Printer"))
         printerManager.connect(to: peripheral)
-        PrinterManager.save(type: PrinterManager.typeBluetooth,
-                            address: PrinterManager.address,
-                            port: PrinterManager.port,
-                            name: peripheral.name ?? "")
+        viewModel.saveBluetoothPrinter(name: peripheral.name ?? "")
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-            if printerManager.connectedPeripheral?.identifier == peripheral.identifier {
-                printerStatus = L10n.t("Connected to %@", peripheral.name ?? L10n.t("Printer"))
-            } else {
-                printerStatus = L10n.t("Connecting... (make sure printer is on)")
-            }
-        }
-    }
-
-    private func saveServer() {
-        let port = Int(serverPort) ?? 8080
-        ConfigManager.save(host: serverHost, port: port)
-        APIClient.shared.reset()
-        serverStatus = L10n.t("Saved. Server: %@", ConfigManager.baseOrder)
-    }
-
-    private func savePrinter() {
-        let port = Int(printerPort) ?? 9100
-        PrinterManager.save(type: printerType,
-                            address: printerAddress,
-                            port: port,
-                            name: PrinterManager.savedPrinterName)
-        printerStatus = printerType == PrinterManager.typeBluetooth
-            ? L10n.t("Bluetooth printer saved")
-            : L10n.t("Printer saved: network")
-    }
-
-    private func testPrint() {
-        savePrinter()
-        printerStatus = L10n.t("Printing...")
-        let text = "KOPI HARMONI\n"
-            + "----------------------------\n"
-            + "TEST PRINT\n"
-            + "Printer: \(printerType)\n"
-            + "----------------------------\n"
-            + L10n.t("receipt.thank_you") + "\n"
-        PrinterManager.print(text) { result in
-            DispatchQueue.main.async {
-                switch result {
-                case .success:
-                    printerStatus = L10n.t("Print sent successfully")
-                case .failure(let error):
-                    printerStatus = L10n.t("Print failed: %@", error.localizedDescription)
-                }
-            }
-        }
-    }
-
-    private func testUnicode() {
-        savePrinter()
-        printerStatus = L10n.t("Printing Unicode test...")
-        PrinterManager.printUnicodeTest { result in
-            DispatchQueue.main.async {
-                switch result {
-                case .success:
-                    printerStatus = L10n.t("Unicode test sent (58mm raster for JP/CN/KR/AR)")
-                case .failure(let error):
-                    printerStatus = L10n.t("Unicode print failed: %@", error.localizedDescription)
+            Task { @MainActor in
+                if printerManager.connectedPeripheral?.identifier == peripheral.identifier {
+                    viewModel.printerStatus = L10n.t("Connected to %@", peripheral.name ?? L10n.t("Printer"))
+                } else {
+                    viewModel.printerStatus = L10n.t("Connecting... (make sure printer is on)")
                 }
             }
         }
@@ -547,6 +526,9 @@ struct SettingsView: View {
 }
 
 #Preview {
-    SettingsView()
-        .environmentObject(AppSession())
+    let container = DependencyContainer.live()
+    return SettingsView(container: container)
+        .environmentObject(AppSession(tokenStore: container.tokenStore))
+        .environmentObject(ThemeManager())
+        .environment(\.dependencies, container)
 }

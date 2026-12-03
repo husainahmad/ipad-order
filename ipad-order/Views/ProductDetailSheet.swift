@@ -21,12 +21,17 @@ struct ProductDetailPopup: View {
     @State private var selection = CustomizationSelection()
     @State private var quantity = 1
     @State private var note = ""
+    @State private var contentHeight: CGFloat = 0
 
     private var skus: [Sku] { product.skus ?? [] }
     private var groups: [ProductCustomization] { formVM.customizations(for: product.id) }
     private var selectedSku: Sku? { skus.first { $0.id == selectedSkuId } }
     private var isLoading: Bool { formVM.loadingCustomizationProductId == product.id }
     private var multipleSkus: Bool { skus.count > 1 }
+
+    private var maxContentHeight: CGFloat {
+        max(180, min(760, UIScreen.main.bounds.height * 0.92) - 200)
+    }
 
     private var pending: [SelectedCustomization] { selection.resolved(from: groups) }
 
@@ -61,14 +66,20 @@ struct ProductDetailPopup: View {
                     noteSection
                 }
                 .padding(20)
+                .background(
+                    GeometryReader { proxy in
+                        Color.clear.preference(key: ProductDetailContentHeightKey.self,
+                                               value: proxy.size.height)
+                    }
+                )
             }
-            .frame(maxHeight: .infinity)
+            .frame(height: min(contentHeight, maxContentHeight))
+            .onPreferenceChange(ProductDetailContentHeightKey.self) { contentHeight = $0 }
 
             Divider().overlay(Color.posDivider)
             footer
         }
         .frame(width: min(560, UIScreen.main.bounds.width - 40))
-        .frame(maxHeight: min(760, UIScreen.main.bounds.height * 0.92))
         .background(Color.white)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .shadow(color: Color.black.opacity(0.18), radius: 24, x: 0, y: 10)
@@ -390,6 +401,14 @@ private struct OptionCard: View {
         .overlay(RoundedRectangle(cornerRadius: 12)
             .stroke(selected ? Color.posPrimary : Color.posDivider, lineWidth: selected ? 1.5 : 1))
         .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+}
+
+private struct ProductDetailContentHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }
 

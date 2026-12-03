@@ -257,22 +257,6 @@ struct Order: Codable, Identifiable, Hashable {
         (orderDetails ?? []).contains { $0.hasCustomizations }
     }
 
-    /// A one-line description of what was ordered, with each product's choices in
-    /// brackets, e.g. `Kopi Tubruk (Size: Large, Milk: Oat) • Americano`.
-    /// Used by the order list, where a row has room for a single line.
-    var itemsSummary: String {
-        (orderDetails ?? []).compactMap { detail -> String? in
-            let product = (detail.productName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !product.isEmpty else { return nil }
-            let choices = detail.allCustomizations
-                .map { $0.groupedDisplayName }
-                .filter { !$0.isEmpty }
-                .joined(separator: ", ")
-            return choices.isEmpty ? product : "\(product) (\(choices))"
-        }
-        .joined(separator: " • ")
-    }
-
     /// Just the choices across the order, e.g. `Size: Large, Milk: Oat`.
     var customizationSummary: String {
         (orderDetails ?? []).flatMap { $0.allCustomizations }

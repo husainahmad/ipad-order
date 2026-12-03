@@ -1,6 +1,5 @@
 import Foundation
 import Combine
-import SwiftUI
 
 final class OrderTab: ObservableObject, Identifiable {
     let id: Int
@@ -86,6 +85,7 @@ final class OrderTab: ObservableObject, Identifiable {
     }
 }
 
+@MainActor
 final class OrderFormViewModel: ObservableObject {
 
     @Published private(set) var tabs: [OrderTab] = []
@@ -93,6 +93,7 @@ final class OrderFormViewModel: ObservableObject {
     @Published var submitting = false
     @Published var error: String?
     @Published var confirmedOrder: Order?
+    @Published private(set) var draftError: String?
 
     /// Customization groups per product, held for the session. A product's
     /// customizations decide whether it can be added straight to the cart or needs
@@ -101,6 +102,20 @@ final class OrderFormViewModel: ObservableObject {
     @Published private(set) var loadingCustomizationProductId: Int?
 
     private var sequence = 0
+    private let draftStore: OrderDraftStoring
+    private let usernameProvider: () -> String
+    private let orderRepository: OrderRepository
+    private let menuRepository: MenuRepositoryProtocol
+
+    init(draftStore: OrderDraftStoring,
+         usernameProvider: @escaping () -> String,
+         orderRepository: OrderRepository,
+         menuRepository: MenuRepositoryProtocol) {
+        self.draftStore = draftStore
+        self.usernameProvider = usernameProvider
+        self.orderRepository = orderRepository
+        self.menuRepository = menuRepository
+    }
 
     var activeTab: OrderTab? {
         tabs.first { $0.id == selectedPage }
@@ -126,32 +141,109 @@ final class OrderFormViewModel: ObservableObject {
         }
     }
 
-    // MARK: - Draft persistence
+    // MARK: - Catalogue
 
-    /// Drafts are keyed by cashier so a different login on the same tablet cannot
-    /// surface the previous person's open cart.
-    private static func draftsKey() -> String {
-        let user = TokenManager.username.trimmingCharacters(in: .whitespacesAndNewlines)
-        return "pos_order_drafts_v1_" + (user.isEmpty ? "default" : user)
+    func loadCategories(for tab: OrderTab) async {
+        tab.loadingCategories = true
+        defer { tab.loadingCategories = false }
+        do {
+            tab.categories = try await menuRepository.getCategories()
+            if tab.selectedCategoryId == nil, let first = tab.categories.first {
+                await selectCategory(first, for: tab)
+            }
+        } catch {
+            tab.error = ApiErrorPresenter.message(for: error)
+        }
     }
+
+    func selectCategory(_ category: Category, for tab: OrderTab) async {
+        tab.selectedCategoryId = category.id
+        await loadProducts(for: tab, categoryId: category.id)
+    }
+
+    func loadProducts(for tab: OrderTab, categoryId: Int) async {
+        tab.loadingProducts = true
+        tab.productsNextCursor = nil
+        tab.productsHasMore = true
+        defer { tab.loadingProducts = false }
+        do {
+            let page = try await menuRepository.getProductsPage(categoryId: categoryId)
+            guard tab.selectedCategoryId == categoryId else { return }
+            tab.products = page.products
+            tab.productsNextCursor = page.nextCursor
+            tab.productsHasMore = page.hasMore ?? (page.nextCursor != nil)
+        } catch {
+            tab.error = ApiErrorPresenter.message(for: error)
+        }
+    }
+
+    func loadMoreProducts(for tab: OrderTab) async {
+        guard let categoryId = tab.selectedCategoryId,
+              tab.productsHasMore,
+              !tab.loadingMoreProducts,
+              !tab.loadingProducts,
+              let cursor = tab.productsNextCursor else { return }
+        tab.loadingMoreProducts = true
+        defer { tab.loadingMoreProducts = false }
+        do {
+            let page = try await menuRepository.getProductsPage(categoryId: categoryId, beforeId: cursor)
+            guard tab.selectedCategoryId == categoryId else { return }
+            let known = Set(tab.products.map(\.id))
+            tab.products.append(contentsOf: page.products.filter { !known.contains($0.id) })
+            tab.productsNextCursor = page.nextCursor
+            tab.productsHasMore = page.hasMore ?? (page.nextCursor != nil)
+        } catch {
+            tab.error = L10n.t("Failed to load more: %@", error.localizedDescription)
+        }
+    }
+
+    /// Returns true when the product must go through the option picker.
+    func handleProductTap(_ product: Product, in tab: OrderTab) async -> Bool {
+        let skus = product.skus ?? []
+        let groups: [ProductCustomization]
+        if let cached = customizationsByProductId[product.id] {
+            groups = cached
+        } else if let loaded = await loadCustomizations(productId: product.id) {
+            groups = loaded
+        } else {
+            tab.error = error ?? L10n.t("Could not load product options")
+            return false
+        }
+
+        if groups.isEmpty, skus.count == 1, let sku = skus.first {
+            addToCart(product: product, sku: sku, customizations: [], quantity: 1, remark: nil, to: tab)
+            return false
+        }
+        return true
+    }
+
+    // MARK: - Draft persistence
 
     /// Writes the open orders to disk. Called after every order-affecting edit, so a
     /// sign-out — expected or not — never costs the cashier the cart.
     private func persistDrafts() {
-        guard let data = try? JSONEncoder().encode(tabs.map(\.draft)) else { return }
-        UserDefaults.standard.set(data, forKey: Self.draftsKey())
+        do {
+            try draftStore.save(tabs.map(\.draft), for: usernameProvider())
+            draftError = nil
+        } catch {
+            draftError = L10n.t("Could not save open orders")
+        }
     }
 
     /// Brings back open orders saved before the last sign-out. Idempotent: it only
     /// fills an empty tab list so a live cart is never overwritten.
     func restoreDrafts() {
         guard tabs.isEmpty else { return }
-        guard let data = UserDefaults.standard.data(forKey: Self.draftsKey()),
-              let drafts = try? JSONDecoder().decode([PersistedOrderTab].self, from: data),
-              !drafts.isEmpty else { return }
-        tabs = drafts.map(OrderTab.init(draft:))
-        sequence = drafts.map(\.id).max() ?? 0
-        selectedPage = 0
+        do {
+            let drafts = try draftStore.load(for: usernameProvider())
+            guard !drafts.isEmpty else { return }
+            tabs = drafts.map(OrderTab.init(draft:))
+            sequence = drafts.map(\.id).max() ?? 0
+            selectedPage = 0
+            draftError = nil
+        } catch {
+            draftError = L10n.t("Could not restore open orders")
+        }
     }
 
     @discardableResult
@@ -228,28 +320,29 @@ final class OrderFormViewModel: ObservableObject {
     /// Resolves and memoises a product's customizations. Returns the groups so the
     /// caller can decide the tap behaviour without a second lookup.
     @discardableResult
-    func loadCustomizations(productId: Int) async -> [ProductCustomization] {
+    func loadCustomizations(productId: Int) async -> [ProductCustomization]? {
         if let cached = customizationsByProductId[productId] { return cached }
         loadingCustomizationProductId = productId
         defer { if loadingCustomizationProductId == productId { loadingCustomizationProductId = nil } }
         do {
-            let groups = try await APIClient.shared.productCustomizations(productId)
+            let groups = try await menuRepository.getCustomizations(productId: productId)
             customizationsByProductId[productId] = groups
             return groups
-        } catch let apiError as ApiError {
-            error = apiError.localizedDescription
-            customizationsByProductId[productId] = []
-            return []
         } catch {
-            self.error = L10n.t("Network error: %@", error.localizedDescription)
-            customizationsByProductId[productId] = []
-            return []
+            self.error = ApiErrorPresenter.message(for: error)
+            return nil
         }
     }
 
     func addToCart(product: Product, sku: Sku, customizations: [SelectedCustomization] = [],
                    quantity: Int = 1, remark: String? = nil) {
         guard let tab = activeTab else { return }
+        addToCart(product: product, sku: sku, customizations: customizations,
+                  quantity: quantity, remark: remark, to: tab)
+    }
+
+    private func addToCart(product: Product, sku: Sku, customizations: [SelectedCustomization],
+                           quantity: Int, remark: String?, to tab: OrderTab) {
         let qty = max(1, quantity)
         let note = normalizedRemark(remark)
         let key = CartItem.lineKey(productId: product.id, skuId: sku.id,
@@ -301,9 +394,7 @@ final class OrderFormViewModel: ObservableObject {
     func removeItem(lineKey: String) {
         guard let tab = activeTab,
               let index = tab.items.firstIndex(where: { $0.lineKey == lineKey }) else { return }
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-            tab.items.remove(at: index)
-        }
+        tab.items.remove(at: index)
         invalidatePendingOrder(tab)
         persistDrafts()
     }
@@ -354,6 +445,7 @@ final class OrderFormViewModel: ObservableObject {
         confirmedOrder = nil
         customizationsByProductId = [:]
         loadingCustomizationProductId = nil
+        draftError = nil
         sequence = 0
     }
 
@@ -378,19 +470,12 @@ final class OrderFormViewModel: ObservableObject {
         let request = buildRequest(tab: tab, customerName: customerName,
                                    discount: discount, remark: remark)
         do {
-            let order = try await APIClient.shared.confirmOrder(request, idempotencyKey: tab.idempotencyKey)
+            let order = try await orderRepository.confirmOrder(request, idempotencyKey: tab.idempotencyKey)
             tab.confirmedOrder = order
             confirmedOrder = order
             return true
-        } catch let apiError as ApiError {
-            if case .http(let code) = apiError {
-                error = L10n.t("Confirm order failed: HTTP %d", code)
-            } else {
-                error = apiError.localizedDescription
-            }
-            return false
         } catch {
-            self.error = L10n.t("Network error: %@", error.localizedDescription)
+            self.error = ApiErrorPresenter.message(for: error, httpFormat: "Confirm order failed: HTTP %d")
             return false
         }
     }

@@ -1,23 +1,37 @@
 import SwiftUI
 
 struct ContentView: View {
-    @StateObject private var session = AppSession()
-    @StateObject private var orderFormVM = OrderFormViewModel()
-    @StateObject private var ordersVM = OrdersViewModel()
+    let container: DependencyContainer
+    @StateObject private var session: AppSession
+    @StateObject private var orderFormVM: OrderFormViewModel
+    @StateObject private var ordersVM: OrdersViewModel
     @StateObject private var themeManager = ThemeManager()
     @StateObject private var toastManager = ToastManager()
     @AppStorage("app_language") private var appLanguage = AppLanguage.system
+    @State private var didValidateLaunchMode = false
+
+    @MainActor
+    init(container: DependencyContainer) {
+        self.container = container
+        _session = StateObject(wrappedValue: AppSession(tokenStore: container.tokenStore))
+        _orderFormVM = StateObject(wrappedValue: container.makeOrderFormViewModel())
+        _ordersVM = StateObject(wrappedValue: container.makeOrdersViewModel())
+    }
 
     var body: some View {
         Group {
-            if session.isLoggedIn {
+            if let mode = session.unsupportedMode {
+                UnsupportedDeviceModeView(mode: mode)
+                    .environmentObject(session)
+                    .environmentObject(themeManager)
+            } else if session.isLoggedIn {
                 OrderPagerView()
                     .environmentObject(orderFormVM)
                     .environmentObject(ordersVM)
                     .environmentObject(session)
                     .environmentObject(themeManager)
             } else {
-                LoginView()
+                LoginView(container: container)
                     .environmentObject(session)
                     .environmentObject(themeManager)
             }
@@ -29,6 +43,7 @@ struct ContentView: View {
         .id(contentLocale.identifier)
         .environmentObject(themeManager)
         .environmentObject(toastManager)
+        .environment(\.dependencies, container)
         .onAppear {
             // Already signed in at launch: bring back the open orders left on disk.
             if session.isLoggedIn { orderFormVM.restoreDrafts() }
@@ -43,6 +58,33 @@ struct ContentView: View {
                 orderFormVM.reset()
             }
         }
+        .onChange(of: orderFormVM.draftError) { message in
+            if let message {
+                toastManager.show(message, style: .error)
+            }
+        }
+        .task {
+            await validateLaunchMode()
+        }
+    }
+
+    private func validateLaunchMode() async {
+        guard !didValidateLaunchMode, session.isLoggedIn, session.unsupportedMode == nil else { return }
+        didValidateLaunchMode = true
+        let address = container.deviceAddressStore.address
+        guard !address.isEmpty else { return }
+        do {
+            switch try await container.validateDeviceMode.execute(address: address) {
+            case .quickOrder:
+                return
+            case .unsupported(let displayMode):
+                await MainActor.run {
+                    session.rejectUnsupportedMode(displayMode)
+                }
+            }
+        } catch {
+            didValidateLaunchMode = false
+        }
     }
 
     private var contentLocale: Locale {
@@ -52,5 +94,5 @@ struct ContentView: View {
 }
 
 #Preview {
-    ContentView()
+    ContentView(container: .live())
 }

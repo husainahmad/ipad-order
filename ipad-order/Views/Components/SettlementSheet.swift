@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettlementSheet: View {
     @Environment(\.dismiss) var dismiss
+    @Environment(\.dependencies) private var dependencies
     let settlement: Settlement
     @State private var printStatus: String?
     var body: some View {
@@ -40,7 +41,7 @@ struct SettlementSheet: View {
     }
     private func printSettlement() {
         printStatus = L10n.t("Printing...")
-        PrinterManager.print(PrintUtils.buildSettlementPrintText(settlement)) { result in
+        dependencies.printer.print(PrintUtils.buildSettlementPrintText(settlement)) { result in
             DispatchQueue.main.async {
                 switch result {
                 case .success: printStatus = L10n.t("Print sent to printer")

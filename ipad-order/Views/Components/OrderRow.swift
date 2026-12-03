@@ -11,31 +11,17 @@ struct OrderRow: View {
         HStack(spacing: 0) {
             Rectangle().fill(statusColor).frame(width: 4).frame(maxHeight: .infinity)
 
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(order.orderNoValue)
-                        .font(.system(size: 14, weight: .bold, design: .monospaced))
-                        .foregroundColor(.posTextPrimary)
-                        .lineLimit(1)
-                    if order.isPaid {
-                        Image(systemName: "checkmark.seal.fill").font(.system(size: 11)).foregroundColor(.posStatusPaid)
-                    }
-                }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(order.orderNoValue)
+                    .font(.system(size: 14, weight: .bold, design: .monospaced))
+                    .foregroundColor(.posTextPrimary)
+                    .lineLimit(1)
                 HStack(spacing: 4) {
                     Image(systemName: "clock").font(.system(size: 10)).foregroundColor(.posTextSecondary)
                     Text(TimeUtils.toJakarta(order.createdAtValue))
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundColor(.posTextSecondary)
                         .lineLimit(1)
-                }
-                // What was ordered, with its choices — the list is the only place an
-                // order can be identified without opening it.
-                if !order.itemsSummary.isEmpty {
-                    Text(order.itemsSummary)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundColor(.posTextSecondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

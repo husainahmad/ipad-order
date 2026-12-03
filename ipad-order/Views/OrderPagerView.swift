@@ -141,7 +141,9 @@ struct OrderPagerView: View {
 }
 
 #Preview {
-    OrderPagerView()
-        .environmentObject(OrderFormViewModel())
-        .environmentObject(OrdersViewModel())
+    let container = DependencyContainer.live()
+    return OrderPagerView()
+        .environmentObject(container.makeOrderFormViewModel())
+        .environmentObject(container.makeOrdersViewModel())
+        .environment(\.dependencies, container)
 }
