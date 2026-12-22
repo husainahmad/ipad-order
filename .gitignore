@@ -67,3 +67,4 @@ fastlane/test_output
 .opencode/
 .claude/
 .agents/
+skills-lock.json
