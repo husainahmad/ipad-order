@@ -22,16 +22,20 @@ struct TableSelectionView: View {
             topBar
             floorBar
             if let error = viewModel.error, !error.isEmpty {
-                errorBanner(error)
+                PosErrorBanner(message: error, onDismiss: { viewModel.error = nil })
             }
-            HStack(alignment: .top, spacing: 12) {
-                floorPlanPane
-                selectedPane
-                    .frame(width: 340)
+            GeometryReader { proxy in
+                let sideWidth = min(340, max(240, proxy.size.width * 0.28))
+                HStack(alignment: .top, spacing: 12) {
+                    floorPlanPane
+                    selectedPane
+                        .frame(width: sideWidth)
+                }
+                .padding(12)
+                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+                .background(Color.posBgLight)
             }
-            .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.posBgLight)
         }
         .background(Color.posBgLight)
         .task { await viewModel.refresh() }
@@ -81,80 +85,37 @@ struct TableSelectionView: View {
     }
 
     private var topBar: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "tablecells.fill")
-                .font(.system(size: 17, weight: .bold))
-                .foregroundColor(.white)
-            Text("Table Order")
-                .font(.system(size: 20, weight: .bold))
-                .foregroundColor(.white)
-            Spacer()
-            Text(L10n.t("Cashier: %@", session.username))
-                .font(.system(size: 13, weight: .medium))
-                .foregroundColor(.white.opacity(0.85))
-            Button {
+        PosTopBar(icon: "tablecells.fill",
+                  title: L10n.t("Table Order"),
+                  subtitle: L10n.t("Cashier: %@", session.username)) {
+            PosTopBarButton(title: "Refresh", icon: "arrow.clockwise") {
                 Task { await viewModel.refresh() }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "arrow.clockwise").font(.system(size: 12, weight: .bold))
-                    Text("Refresh").font(.system(size: 13, weight: .semibold))
-                }
-                .foregroundColor(.white)
-                .padding(.horizontal, 12).frame(height: 36)
-                .background(Color.white.opacity(0.16))
-                .clipShape(RoundedRectangle(cornerRadius: 10))
             }
-            .buttonStyle(.plain)
             .disabled(viewModel.isLoading)
             if viewModel.savingLayout {
                 ProgressView().scaleEffect(0.7).tint(.white)
             }
-            Button {
+            PosTopBarButton(title: viewModel.layoutEditMode ? "Done" : "Edit Layout",
+                            icon: viewModel.layoutEditMode ? "checkmark" : "rectangle.and.pencil.and.ellipsis",
+                            role: viewModel.layoutEditMode ? .highlighted : .normal) {
                 viewModel.setLayoutEditMode(!viewModel.layoutEditMode)
-            } label: {
-                Text(LocalizedStringKey(viewModel.layoutEditMode ? "Done" : "Edit Layout"))
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(viewModel.layoutEditMode ? .posPrimary : .white)
-                    .padding(.horizontal, 12).frame(height: 36)
-                    .background(viewModel.layoutEditMode ? Color.white : Color.white.opacity(0.16))
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
             }
-            .buttonStyle(.plain)
             .disabled(viewModel.isLoading)
-            Button {
+            PosTopBarButton(title: nil, icon: "gearshape.fill", accessibilityLabel: "Settings") {
                 showSettings = true
-            } label: {
-                Image(systemName: "gearshape.fill")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundColor(.white)
-                    .frame(width: 36, height: 36)
-                    .background(Color.white.opacity(0.16))
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
             }
-            .buttonStyle(.plain)
-            Button {
+            PosTopBarButton(title: "Logout",
+                            icon: "rectangle.portrait.and.arrow.right",
+                            role: .destructive) {
                 session.logOut()
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "rectangle.portrait.and.arrow.right").font(.system(size: 12, weight: .bold))
-                    Text("Logout").font(.system(size: 13, weight: .semibold))
-                }
-                .foregroundColor(.white)
-                .padding(.horizontal, 12).frame(height: 36)
-                .background(Color.posStatusVoid.opacity(0.75))
-                .clipShape(RoundedRectangle(cornerRadius: 10))
             }
-            .buttonStyle(.plain)
         }
-        .padding(.horizontal, 16)
-        .frame(height: 56)
-        .background(Color.posPrimaryGradient)
     }
 
     private var floorBar: some View {
         HStack(spacing: 10) {
             Text("Floor")
-                .font(.system(size: 13, weight: .bold))
+                .font(PosTypography.labelBold)
                 .foregroundColor(.posTextPrimary)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -163,7 +124,7 @@ struct TableSelectionView: View {
                             viewModel.selectFloor(floor.id)
                         } label: {
                             Text(floor.nameValue)
-                                .font(.system(size: 13, weight: viewModel.selectedFloorId == floor.id ? .bold : .medium))
+                                .font(viewModel.selectedFloorId == floor.id ? PosTypography.labelBold : PosTypography.labelMedium)
                                 .foregroundColor(viewModel.selectedFloorId == floor.id ? .white : .posTextPrimary)
                                 .padding(.horizontal, 14).frame(height: 34)
                                 .background(viewModel.selectedFloorId == floor.id ? Color.posPrimary : Color.posSurfaceContainerHigh)
@@ -175,6 +136,15 @@ struct TableSelectionView: View {
                 }
             }
             Spacer()
+            if viewModel.layoutEditMode {
+                HStack(spacing: 6) {
+                    Image(systemName: "hand.draw")
+                    Text(LocalizedStringKey("Drag a table to move · drag corner to resize"))
+                        .lineLimit(1)
+                }
+                .font(PosTypography.captionSemibold)
+                .foregroundColor(.posAccent)
+            }
         }
         .padding(.horizontal, 16)
         .frame(height: 48)
@@ -182,30 +152,14 @@ struct TableSelectionView: View {
         .overlay(Rectangle().fill(Color.posDivider).frame(height: 1), alignment: .bottom)
     }
 
-    private func errorBanner(_ message: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.posStatusVoid)
-            Text(message).font(.system(size: 13, weight: .medium)).foregroundColor(.posStatusVoid)
-            Spacer()
-            Button { viewModel.error = nil } label: {
-                Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundColor(.posStatusVoid)
-            }.buttonStyle(.plain)
-        }
-        .padding(.horizontal, 12).frame(height: 40)
-        .background(Color.posStatusVoid.opacity(0.08))
-    }
-
     private var floorPlanPane: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 16).fill(Color.posSurface)
-                .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.posDivider, lineWidth: 1))
+            RoundedRectangle(cornerRadius: PosShape.cornerLarge).fill(Color.posSurface)
+                .overlay(RoundedRectangle(cornerRadius: PosShape.cornerLarge).stroke(Color.posDivider, lineWidth: 1))
             if viewModel.isLoading && viewModel.tables.isEmpty {
-                ProgressView().scaleEffect(1.2)
+                PosLoadingState()
             } else if viewModel.visibleTables.isEmpty {
-                VStack(spacing: 8) {
-                    Image(systemName: "tablecells").font(.system(size: 30)).foregroundColor(.posTextSecondary.opacity(0.5))
-                    Text("No tables on this floor").font(.system(size: 14)).foregroundColor(.posTextSecondary)
-                }
+                PosEmptyState(icon: "tablecells", title: "No tables on this floor")
             } else {
                 GeometryReader { geo in
                     ZStack {
@@ -221,6 +175,7 @@ struct TableSelectionView: View {
                                           y: geo.size.height * (y + h / 2) / 100)
                         }
                     }
+                    .coordinateSpace(name: TableFloorPlanCard.canvasSpace)
                 }
                 .padding(4)
             }
@@ -232,11 +187,16 @@ struct TableSelectionView: View {
         let selected = viewModel.selectedTableId == table.id
         let color = statusColor(table.statusValue)
         let total = viewModel.orderTotalsByTableId[table.id] ?? table.runningTotalValue
+        let idx = viewModel.visibleTables.firstIndex(where: { $0.id == table.id }) ?? 0
         return TableFloorPlanCard(
             table: table,
             selected: selected,
             editMode: viewModel.layoutEditMode,
             canvasSize: canvas,
+            displayX: Int(table.posX ?? ((idx % 4) * 23 + 4)),
+            displayY: Int(table.posY ?? ((idx / 4) * 24 + 4)),
+            displayWidth: Int(table.width ?? 20),
+            displayHeight: Int(table.height ?? 20),
             mergeLabel: viewModel.mergeLabel(for: table),
             statusText: statusLabel(table.statusValue),
             statusColor: color,
@@ -252,17 +212,17 @@ struct TableSelectionView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Selected Table")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(PosTypography.captionSemibold)
                     .foregroundColor(.posTextSecondary)
                 if let table = viewModel.selectedTable {
                     Text(table.nameValue.isEmpty ? "#\(table.id)" : table.nameValue)
-                        .font(.system(size: 26, weight: .bold))
+                        .font(PosTypography.largeTitle)
                         .foregroundColor(.posTextPrimary)
                     let floor = table.floor?.nameValue ?? table.zoneValue
                     Text([floor,
                           L10n.t("%lld seats", table.capacityValue),
                           statusLabel(table.statusValue)].filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.system(size: 12))
+                        .font(PosTypography.caption)
                         .foregroundColor(.posTextSecondary)
                     Divider()
                     infoLine("Guests", "\(table.guestCountValue)")
@@ -272,24 +232,26 @@ struct TableSelectionView: View {
                         infoLine("Merged with", summary)
                     }
                     HStack {
-                        Text("Customer").font(.system(size: 13)).foregroundColor(.posTextSecondary)
+                        Text("Customer").font(PosTypography.label).foregroundColor(.posTextSecondary)
                         Spacer()
                         Button {
                             showCustomerPicker = true
                         } label: {
                             Text(viewModel.selectedCustomerName.isEmpty ? "Add customer" : viewModel.selectedCustomerName)
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(PosTypography.captionSemibold)
                                 .foregroundColor(.posPrimary)
                                 .padding(.horizontal, 10).frame(height: 32)
                                 .background(Color.posAccentSoft)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                                .clipShape(RoundedRectangle(cornerRadius: PosShape.cornerSmall))
                         }.buttonStyle(.plain)
                     }
                     Divider()
                     actions(for: table)
+                        .disabled(viewModel.layoutEditMode)
+                        .opacity(viewModel.layoutEditMode ? 0.5 : 1)
                 } else {
                     Text("Select a table to see actions")
-                        .font(.system(size: 14))
+                        .font(PosTypography.body)
                         .foregroundColor(.posTextSecondary)
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.top, 30)
@@ -298,8 +260,8 @@ struct TableSelectionView: View {
             .padding(16)
         }
         .background(Color.posSurface)
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.posDivider, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: PosShape.cornerLarge).stroke(Color.posDivider, lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: PosShape.cornerLarge))
     }
 
     @ViewBuilder
@@ -348,7 +310,7 @@ struct TableSelectionView: View {
             if viewModel.isUpdatingStatus {
                 HStack(spacing: 6) {
                     ProgressView().scaleEffect(0.7)
-                    Text("Updating table status...").font(.system(size: 12)).foregroundColor(.posTextSecondary)
+                    Text("Updating table status...").font(PosTypography.caption).foregroundColor(.posTextSecondary)
                 }
             }
         }
@@ -358,7 +320,7 @@ struct TableSelectionView: View {
                               action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(LocalizedStringKey(title))
-                .font(.system(size: 14, weight: .bold))
+                .font(PosTypography.bodyBold)
                 .frame(maxWidth: .infinity, minHeight: 46)
         }
         .buttonStyle(PosButtonStyle(filled: filled))
@@ -368,9 +330,9 @@ struct TableSelectionView: View {
 
     private func infoLine(_ label: String, _ value: String) -> some View {
         HStack {
-            Text(LocalizedStringKey(label)).font(.system(size: 13)).foregroundColor(.posTextSecondary)
+            Text(LocalizedStringKey(label)).font(PosTypography.label).foregroundColor(.posTextSecondary)
             Spacer()
-            Text(value).font(.system(size: 13, weight: .semibold)).foregroundColor(.posTextPrimary)
+            Text(value).font(PosTypography.labelSemibold).foregroundColor(.posTextPrimary)
         }
     }
 
@@ -386,41 +348,39 @@ struct TableSelectionView: View {
     }
 
     private func seatDialog(_ table: DiningTable) -> some View {
-        VStack(spacing: 14) {
-            Text("Seat table")
-                .font(.system(size: 19, weight: .bold))
-            Text(L10n.t("Seat %@?", table.nameValue))
-                .font(.system(size: 14))
-                .foregroundColor(.posTextSecondary)
-            TextField("Guest count", text: $guestCountText)
-                .keyboardType(.numberPad)
-                .textFieldStyle(RoundedBorderTextFieldStyle())
-            HStack(spacing: 10) {
-                Button("Cancel") {
-                    showSeatDialog = false
-                    pendingSeatThenAdd = false
-                }
-                .buttonStyle(PosButtonStyle(filled: false))
-                Button("Confirm") {
-                    let guests = Int(guestCountText.trimmingCharacters(in: .whitespaces)) ?? 0
-                    let shouldAdd = pendingSeatThenAdd
-                    showSeatDialog = false
-                    pendingSeatThenAdd = false
-                    Task {
-                        let ok = await viewModel.seatTable(table.id, guestCount: guests > 0 ? guests : nil)
-                        if ok && shouldAdd, let updated = viewModel.selectedTable {
-                            onAddOrder(updated)
+        PosDialog(width: 360) {
+            VStack(spacing: 14) {
+                Text("Seat table")
+                    .font(PosTypography.screenTitle)
+                    .foregroundColor(.posTextPrimary)
+                Text(L10n.t("Seat %@?", table.nameValue))
+                    .font(PosTypography.body)
+                    .foregroundColor(.posTextSecondary)
+                TextField("Guest count", text: $guestCountText)
+                    .keyboardType(.numberPad)
+                    .textFieldStyle(RoundedBorderTextFieldStyle())
+                HStack(spacing: 10) {
+                    Button("Cancel") {
+                        showSeatDialog = false
+                        pendingSeatThenAdd = false
+                    }
+                    .buttonStyle(PosButtonStyle(filled: false))
+                    Button("Confirm") {
+                        let guests = Int(guestCountText.trimmingCharacters(in: .whitespaces)) ?? 0
+                        let shouldAdd = pendingSeatThenAdd
+                        showSeatDialog = false
+                        pendingSeatThenAdd = false
+                        Task {
+                            let ok = await viewModel.seatTable(table.id, guestCount: guests > 0 ? guests : nil)
+                            if ok && shouldAdd, let updated = viewModel.selectedTable {
+                                onAddOrder(updated)
+                            }
                         }
                     }
+                    .buttonStyle(PosButtonStyle(filled: true))
                 }
-                .buttonStyle(PosButtonStyle(filled: true))
             }
         }
-        .padding(22)
-        .frame(width: 360)
-        .background(Color.posSurface)
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-        .shadow(color: Color.black.opacity(0.2), radius: 20, y: 8)
     }
 
     @ViewBuilder
@@ -451,84 +411,80 @@ struct TableSelectionView: View {
                 (table.statusValue.uppercased() == DiningTable.statusOccupied ||
                  table.statusValue.uppercased() == DiningTable.statusBillRequested)
         }
-        return VStack(spacing: 14) {
-            Text("Merge table")
-                .font(.system(size: 19, weight: .bold))
-            Text(L10n.t("Merge %@ into another table", source?.nameValue ?? "#\(sourceId)"))
-                .font(.system(size: 13))
-                .foregroundColor(.posTextSecondary)
-            if candidates.isEmpty {
-                Text("No occupied tables available to merge")
-                    .font(.system(size: 13))
+        return PosDialog(width: 400) {
+            VStack(spacing: 14) {
+                Text("Merge table")
+                    .font(PosTypography.screenTitle)
+                    .foregroundColor(.posTextPrimary)
+                Text(L10n.t("Merge %@ into another table", source?.nameValue ?? "#\(sourceId)"))
+                    .font(PosTypography.caption)
                     .foregroundColor(.posTextSecondary)
-                    .padding(.vertical, 12)
-            } else {
-                ScrollView {
-                    VStack(spacing: 8) {
-                        ForEach(candidates) { table in
-                            Button {
-                                let targetId = table.id
-                                mergeSourceId = nil
-                                Task { await viewModel.mergeTables(sourceTableId: sourceId, targetTableId: targetId) }
-                            } label: {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(table.nameValue.isEmpty ? "#\(table.id)" : table.nameValue)
-                                            .font(.system(size: 14, weight: .bold))
-                                            .foregroundColor(.posTextPrimary)
-                                        Text(statusLabel(table.statusValue))
-                                            .font(.system(size: 11))
-                                            .foregroundColor(statusColor(table.statusValue))
+                if candidates.isEmpty {
+                    Text("No occupied tables available to merge")
+                        .font(PosTypography.caption)
+                        .foregroundColor(.posTextSecondary)
+                        .padding(.vertical, 12)
+                } else {
+                    ScrollView {
+                        VStack(spacing: 8) {
+                            ForEach(candidates) { table in
+                                Button {
+                                    let targetId = table.id
+                                    mergeSourceId = nil
+                                    Task { await viewModel.mergeTables(sourceTableId: sourceId, targetTableId: targetId) }
+                                } label: {
+                                    HStack {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(table.nameValue.isEmpty ? "#\(table.id)" : table.nameValue)
+                                                .font(PosTypography.bodyBold)
+                                                .foregroundColor(.posTextPrimary)
+                                            Text(statusLabel(table.statusValue))
+                                                .font(PosTypography.micro)
+                                                .foregroundColor(statusColor(table.statusValue))
+                                        }
+                                        Spacer()
+                                        Text(CurrencyUtils.formatRp(viewModel.orderTotalsByTableId[table.id] ?? 0))
+                                            .font(PosTypography.price)
+                                            .foregroundColor(.posAccent)
                                     }
-                                    Spacer()
-                                    Text(CurrencyUtils.formatRp(viewModel.orderTotalsByTableId[table.id] ?? 0))
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .foregroundColor(.posAccent)
-                                }
-                                .padding(12)
-                                .background(Color.posSurfaceContainerHigh)
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
-                            }.buttonStyle(.plain)
+                                    .padding(12)
+                                    .background(Color.posSurfaceContainerHigh)
+                                    .clipShape(RoundedRectangle(cornerRadius: PosShape.cornerMedium))
+                                }.buttonStyle(.plain)
+                            }
                         }
                     }
+                    .frame(maxHeight: 280)
                 }
-                .frame(maxHeight: 280)
+                Button("Cancel") { mergeSourceId = nil }
+                    .buttonStyle(PosButtonStyle(filled: false))
             }
-            Button("Cancel") { mergeSourceId = nil }
-                .buttonStyle(PosButtonStyle(filled: false))
         }
-        .padding(22)
-        .frame(width: 400)
-        .background(Color.posSurface)
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-        .shadow(color: Color.black.opacity(0.2), radius: 20, y: 8)
     }
 
     private func unmergeDialog(table: DiningTable) -> some View {
         let isMaster = viewModel.groupFor(tableId: table.id)?.masterTableNumberValue == String(table.id)
-        return VStack(spacing: 14) {
-            Text("Unmerge table")
-                .font(.system(size: 19, weight: .bold))
-            Text(L10n.t(isMaster ? "Dissolve the merge group for %@" : "Detach %@ from its merge group",
-                        table.nameValue.isEmpty ? "#\(table.id)" : table.nameValue))
-                .font(.system(size: 14))
-                .foregroundColor(.posTextSecondary)
-                .multilineTextAlignment(.center)
-            HStack(spacing: 10) {
-                Button("Cancel") { unmergeTargetId = nil }
-                    .buttonStyle(PosButtonStyle(filled: false))
-                Button("Unmerge") {
-                    unmergeTargetId = nil
-                    Task { await viewModel.unmergeTable(table.id) }
+        return PosDialog(width: 380) {
+            VStack(spacing: 14) {
+                Text("Unmerge table")
+                    .font(PosTypography.screenTitle)
+                    .foregroundColor(.posTextPrimary)
+                Text(L10n.t(isMaster ? "Dissolve the merge group for %@" : "Detach %@ from its merge group",
+                            table.nameValue.isEmpty ? "#\(table.id)" : table.nameValue))
+                    .font(PosTypography.body)
+                    .foregroundColor(.posTextSecondary)
+                    .multilineTextAlignment(.center)
+                HStack(spacing: 10) {
+                    Button("Cancel") { unmergeTargetId = nil }
+                        .buttonStyle(PosButtonStyle(filled: false))
+                    Button("Unmerge") {
+                        unmergeTargetId = nil
+                        Task { await viewModel.unmergeTable(table.id) }
+                    }
+                    .buttonStyle(PosButtonStyle(filled: true))
                 }
-                .buttonStyle(PosButtonStyle(filled: true))
             }
         }
-        .padding(22)
-        .frame(width: 380)
-        .background(Color.posSurface)
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-        .shadow(color: Color.black.opacity(0.2), radius: 20, y: 8)
     }
 
     private func statusLabel(_ status: String) -> String {
@@ -557,6 +513,10 @@ private struct TableFloorPlanCard: View {
     let selected: Bool
     let editMode: Bool
     let canvasSize: CGSize
+    let displayX: Int
+    let displayY: Int
+    let displayWidth: Int
+    let displayHeight: Int
     let mergeLabel: String?
     let statusText: String
     let statusColor: Color
@@ -574,12 +534,12 @@ private struct TableFloorPlanCard: View {
             HStack(spacing: 4) {
                 Circle().fill(statusColor).frame(width: 7, height: 7)
                 Text(table.nameValue.isEmpty ? "#\(table.id)" : table.nameValue)
-                    .font(.system(size: 13, weight: .bold))
+                    .font(PosTypography.labelBold)
                     .foregroundColor(.posTextPrimary)
                     .lineLimit(1)
             }
             Text(statusText)
-                .font(.system(size: 10, weight: .semibold))
+                .font(PosTypography.microBold)
                 .foregroundColor(statusColor)
             if let mergeLabel {
                 Text(mergeLabel)
@@ -588,12 +548,12 @@ private struct TableFloorPlanCard: View {
                     .lineLimit(1)
             } else if table.guestCountValue > 0 {
                 Text(L10n.t("%lld guests", table.guestCountValue))
-                    .font(.system(size: 10))
+                    .font(PosTypography.micro)
                     .foregroundColor(.posTextSecondary)
             }
             if total > 0 {
                 Text(CurrencyUtils.formatRp(total))
-                    .font(.system(size: 10, weight: .bold))
+                    .font(PosTypography.microBold)
                     .foregroundColor(.posAccent)
                     .lineLimit(1)
             }
@@ -601,21 +561,27 @@ private struct TableFloorPlanCard: View {
         .padding(6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(selected ? statusColor.opacity(0.14) : Color.posSurfaceContainerHigh)
-        .overlay(RoundedRectangle(cornerRadius: 12)
+        .overlay(RoundedRectangle(cornerRadius: PosShape.cornerMedium)
             .stroke(selected ? statusColor : statusColor.opacity(0.35), lineWidth: selected ? 2 : 1))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .clipShape(RoundedRectangle(cornerRadius: PosShape.cornerMedium))
     }
+
+    static let canvasSpace = "FloorPlanCanvas"
 
     var body: some View {
         if editMode {
             content
+                .contentShape(Rectangle())
                 .gesture(moveGesture)
                 .overlay(alignment: .bottomTrailing) {
                     RoundedRectangle(cornerRadius: 4)
                         .fill(statusColor)
                         .frame(width: 18, height: 18)
                         .padding(4)
+                        .frame(width: 44, height: 44, alignment: .bottomTrailing)
+                        .contentShape(Rectangle())
                         .highPriorityGesture(resizeGesture)
+                        .accessibilityLabel(Text(LocalizedStringKey("Resize table")))
                 }
         } else {
             Button(action: onSelect) { content }
@@ -624,10 +590,10 @@ private struct TableFloorPlanCard: View {
     }
 
     private var moveGesture: some Gesture {
-        DragGesture(minimumDistance: 2)
+        DragGesture(minimumDistance: 2, coordinateSpace: .named(Self.canvasSpace))
             .onChanged { value in
                 guard canvasSize.width > 0, canvasSize.height > 0 else { return }
-                let start = moveOrigin ?? CGPoint(x: table.posX ?? 10, y: table.posY ?? 10)
+                let start = moveOrigin ?? CGPoint(x: displayX, y: displayY)
                 if moveOrigin == nil { moveOrigin = start }
                 let dx = Int((value.translation.width / canvasSize.width * 100).rounded())
                 let dy = Int((value.translation.height / canvasSize.height * 100).rounded())
@@ -640,10 +606,10 @@ private struct TableFloorPlanCard: View {
     }
 
     private var resizeGesture: some Gesture {
-        DragGesture(minimumDistance: 1)
+        DragGesture(minimumDistance: 1, coordinateSpace: .named(Self.canvasSpace))
             .onChanged { value in
                 guard canvasSize.width > 0, canvasSize.height > 0 else { return }
-                let start = resizeOrigin ?? CGSize(width: table.width ?? 12, height: table.height ?? 12)
+                let start = resizeOrigin ?? CGSize(width: displayWidth, height: displayHeight)
                 if resizeOrigin == nil { resizeOrigin = start }
                 let dw = Int((value.translation.width / canvasSize.width * 100).rounded())
                 let dh = Int((value.translation.height / canvasSize.height * 100).rounded())

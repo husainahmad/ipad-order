@@ -40,18 +40,18 @@ struct LoginView: View {
 
                 VStack(spacing: 0) {
                     Text("Welcome Back")
-                        .font(.system(size: 24, weight: .bold))
+                        .font(PosTypography.largeTitle)
                         .foregroundColor(.posTextPrimary)
 
                     Text("Sign in to start taking orders")
-                        .font(.system(size: 14))
+                        .font(PosTypography.body)
                         .foregroundColor(.posTextSecondary)
                         .padding(.top, 4)
 
                     VStack(spacing: 14) {
                         HStack(spacing: 12) {
                             Image(systemName: "person.fill")
-                                .font(.system(size: 15))
+                                .font(PosTypography.cardTitle)
                                 .foregroundColor(.posPrimary)
                                 .frame(width: 22)
                             TextField("Username", text: $username)
@@ -64,15 +64,15 @@ struct LoginView: View {
                         .padding(.horizontal, 16)
                         .frame(height: 52)
                         .background(Color.posBgLight)
-                        .cornerRadius(12)
+                        .cornerRadius(PosShape.cornerMedium)
                         .overlay(
-                            RoundedRectangle(cornerRadius: 12)
+                            RoundedRectangle(cornerRadius: PosShape.cornerMedium)
                                 .stroke(focusedField == .username ? Color.posPrimary : Color.posDivider, lineWidth: 1.5)
                         )
 
                         HStack(spacing: 12) {
                             Image(systemName: "lock.fill")
-                                .font(.system(size: 15))
+                                .font(PosTypography.cardTitle)
                                 .foregroundColor(.posPrimary)
                                 .frame(width: 22)
                             SecureField("Password", text: $password)
@@ -83,18 +83,18 @@ struct LoginView: View {
                         .padding(.horizontal, 16)
                         .frame(height: 52)
                         .background(Color.posBgLight)
-                        .cornerRadius(12)
+                        .cornerRadius(PosShape.cornerMedium)
                         .overlay(
-                            RoundedRectangle(cornerRadius: 12)
+                            RoundedRectangle(cornerRadius: PosShape.cornerMedium)
                                 .stroke(focusedField == .password ? Color.posPrimary : Color.posDivider, lineWidth: 1.5)
                         )
 
                         if let error = viewModel.error, !error.isEmpty {
                             HStack(spacing: 6) {
                                 Image(systemName: "exclamationmark.triangle.fill")
-                                    .font(.system(size: 12))
+                                    .font(PosTypography.caption)
                                 Text(error)
-                                    .font(.system(size: 13))
+                                    .font(PosTypography.label)
                             }
                             .foregroundColor(.posStatusVoid)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -107,7 +107,7 @@ struct LoginView: View {
                                         .tint(.white)
                                 } else {
                                     Text("Login")
-                                        .font(.system(size: 16, weight: .semibold))
+                                        .font(PosTypography.subTitle)
                                 }
                             }
                             .foregroundColor(.white)
@@ -123,9 +123,10 @@ struct LoginView: View {
                 }
                 .padding(32)
                 .background(Color.posSurface)
-                .cornerRadius(28)
+                .cornerRadius(PosShape.cornerExtraLarge)
                 .shadow(color: Color.black.opacity(0.22), radius: 30, x: 0, y: 16)
-                .frame(width: 440)
+                .frame(maxWidth: 440)
+                .padding(.horizontal, 24)
             }
             .dismissKeyboardOnTap()
 
@@ -171,7 +172,7 @@ struct LoginView: View {
                     .font(.system(size: 30, weight: .bold))
                     .foregroundColor(.white)
                 Text("Point of Sale · Tablet")
-                    .font(.system(size: 14))
+                    .font(PosTypography.body)
                     .foregroundColor(.white.opacity(0.85))
             }
         }
@@ -206,12 +207,12 @@ struct UnsupportedDeviceModeView: View {
                     .foregroundColor(.white.opacity(0.9))
 
                 Text("Device mode not supported")
-                    .font(.system(size: 24, weight: .bold))
+                    .font(PosTypography.largeTitle)
                     .foregroundColor(.white)
                     .multilineTextAlignment(.center)
 
                 Text(L10n.t("This device is configured as %@. This app only supports Quick Order and Table Order devices.", modeLabel(mode)))
-                    .font(.system(size: 15))
+                    .font(PosTypography.cardTitle)
                     .foregroundColor(.white.opacity(0.9))
                     .multilineTextAlignment(.center)
 
@@ -219,7 +220,7 @@ struct UnsupportedDeviceModeView: View {
                     Text(L10n.t("Current mode: %@", modeLabel(mode)))
                     Text(L10n.t("Device address: %@", dependencies.deviceAddressStore.address))
                 }
-                .font(.system(size: 13))
+                .font(PosTypography.label)
                 .foregroundColor(.white.opacity(0.8))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
@@ -244,7 +245,7 @@ struct UnsupportedDeviceModeView: View {
                 .padding(.top, 8)
             }
             .padding(32)
-            .frame(width: min(520, UIScreen.main.bounds.width - 64))
+            .frame(width: min(520, PosWindowMetrics.bounds.width - 64))
         }
         .overlay(DeviceAddressDialog(isPresented: $showDeviceAddressDialog))
         .onChange(of: showDeviceAddressDialog) { shown in

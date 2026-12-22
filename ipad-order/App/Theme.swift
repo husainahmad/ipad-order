@@ -191,8 +191,41 @@ enum PosShape {
 enum PosSpacing {
     static let xsmall: CGFloat = 4
     static let small: CGFloat = 8
+    static let smallMedium: CGFloat = 12
     static let medium: CGFloat = 16
     static let large: CGFloat = 24
+    static let xlarge: CGFloat = 32
+    static let xxlarge: CGFloat = 48
+}
+
+enum PosTypography {
+    static let screenTitle = Font.system(size: 20, weight: .bold)
+    static let largeTitle = Font.system(size: 26, weight: .bold)
+    static let sectionTitle = Font.system(size: 17, weight: .bold)
+    static let subTitle = Font.system(size: 16, weight: .bold)
+    static let cardTitle = Font.system(size: 15, weight: .semibold)
+    static let cardTitleBold = Font.system(size: 15, weight: .bold)
+    static let label = Font.system(size: 13)
+    static let labelMedium = Font.system(size: 13, weight: .medium)
+    static let labelSemibold = Font.system(size: 13, weight: .semibold)
+    static let labelBold = Font.system(size: 13, weight: .bold)
+    static let body = Font.system(size: 14)
+    static let bodyMedium = Font.system(size: 14, weight: .medium)
+    static let bodySemibold = Font.system(size: 14, weight: .semibold)
+    static let bodyBold = Font.system(size: 14, weight: .bold)
+    static let caption = Font.system(size: 12)
+    static let captionMedium = Font.system(size: 12, weight: .medium)
+    static let captionSemibold = Font.system(size: 12, weight: .semibold)
+    static let captionBold = Font.system(size: 12, weight: .bold)
+    static let micro = Font.system(size: 11)
+    static let microBold = Font.system(size: 11, weight: .bold)
+    static let price = Font.system(size: 14, weight: .semibold).monospacedDigit()
+    static let priceSmall = Font.system(size: 12, weight: .bold).monospacedDigit()
+    static let priceLarge = Font.system(size: 20, weight: .bold).monospacedDigit()
+    static let button = Font.system(size: 15, weight: .semibold)
+    static let topBarTitle = Font.system(size: 18, weight: .bold)
+    static let topBarSubtitle = Font.system(size: 12, weight: .medium)
+    static let topBarButton = Font.system(size: 13, weight: .semibold)
 }
 
 // MARK: - Reusable card / panel modifiers

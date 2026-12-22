@@ -18,7 +18,7 @@ struct ProductCard: View {
                         if isSoldOut {
                             Color.black.opacity(0.42)
                             Text("Sold Out")
-                                .font(.system(size: 11, weight: .bold))
+                                .font(PosTypography.microBold)
                                 .foregroundColor(.white)
                                 .padding(.horizontal, 10).padding(.vertical, 5)
                                 .background(Color.posStatusVoid)
@@ -30,14 +30,14 @@ struct ProductCard: View {
 
                     VStack(spacing: 4) {
                         Text(product.nameValue)
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(PosTypography.captionSemibold)
                             .foregroundColor(.posTextPrimary)
                             .lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: .leading)
 
                         HStack(spacing: 4) {
                             Text(LocalizedStringKey(isSoldOut ? "Unavailable" : defaultPrice))
-                                .font(.system(size: 11, weight: .bold))
+                                .font(PosTypography.microBold)
                                 .foregroundColor(isSoldOut ? .posTextSecondary : .posAccent)
                                 .lineLimit(1)
                             Spacer()
@@ -75,7 +75,7 @@ struct ProductCard: View {
 
                 if !isSoldOut {
                     Image(systemName: "plus")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(PosTypography.bodyBold)
                         .foregroundColor(.white)
                         .frame(width: 32, height: 32)
                         .background(Color.posAccent)

@@ -25,21 +25,37 @@ final class TableOrderViewModel: ObservableObject {
     @Published var loadingMoreProducts = false
     @Published private(set) var customizationsByProductId: [Int: [ProductCustomization]] = [:]
     @Published private(set) var loadingCustomizationProductId: Int?
+    @Published private(set) var bestSellerIds: Set<Int> = []
 
     private let tableId: Int
     private let tableRepository: TableRepository
     private let orderRepository: OrderRepository
     private let menuRepository: MenuRepositoryProtocol
+    private let recommendationRepository: RecommendationRepositoryProtocol
+    private var bestSellersLoaded = false
     private var idempotencyKey = UUID().uuidString
 
     init(tableId: Int,
          tableRepository: TableRepository,
          orderRepository: OrderRepository,
-         menuRepository: MenuRepositoryProtocol) {
+         menuRepository: MenuRepositoryProtocol,
+         recommendationRepository: RecommendationRepositoryProtocol = RecommendationRepository()) {
         self.tableId = tableId
         self.tableRepository = tableRepository
         self.orderRepository = orderRepository
         self.menuRepository = menuRepository
+        self.recommendationRepository = recommendationRepository
+    }
+
+    func loadBestSellersIfNeeded() async {
+        guard !bestSellersLoaded else { return }
+        bestSellersLoaded = true
+        do {
+            let response = try await recommendationRepository.bestSellers(limit: 20)
+            bestSellerIds = Set(response.products.map(\.productId))
+        } catch {
+            bestSellersLoaded = false
+        }
     }
 
     var newItemsTotal: Double {

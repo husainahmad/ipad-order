@@ -20,13 +20,13 @@ struct OrderSummaryPopup: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Image(systemName: "cart.fill").font(.system(size: 14)).foregroundColor(.white)
-                Text("Order Summary").font(.system(size: 16, weight: .bold)).foregroundColor(.white)
+                Image(systemName: "cart.fill").font(PosTypography.body).foregroundColor(.white)
+                Text("Order Summary").font(PosTypography.subTitle).foregroundColor(.white)
                 Spacer()
-                Text(L10n.t("%lld items", tab.items.reduce(0){$0+$1.quantity})).font(.system(size: 12, weight: .bold)).foregroundColor(.white.opacity(0.9))
+                Text(L10n.t("%lld items", tab.items.reduce(0){$0+$1.quantity})).font(PosTypography.captionBold).foregroundColor(.white.opacity(0.9))
                     .padding(.horizontal, 10).padding(.vertical, 5).background(Color.white.opacity(0.15)).clipShape(Capsule())
                 Button { onClose() } label: {
-                    Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundColor(.white)
+                    Image(systemName: "xmark").font(PosTypography.captionBold).foregroundColor(.white)
                         .frame(width: 32, height: 32).background(Color.white.opacity(0.15)).clipShape(Circle())
                 }.buttonStyle(.plain)
             }
@@ -38,28 +38,28 @@ struct OrderSummaryPopup: View {
                         VStack(spacing: 0) {
                             HStack(spacing: 6) {
                                 Image(systemName: "circle.fill").font(.system(size: 6)).foregroundColor(.posAccent)
-                                Text(group.productName).font(.system(size: 13, weight: .bold)).foregroundColor(.posTextPrimary)
+                                Text(group.productName).font(PosTypography.labelBold).foregroundColor(.posTextPrimary)
                                 Spacer()
-                                Text(L10n.t("%lld items", group.items.reduce(0){$0+$1.quantity})).font(.system(size: 11)).foregroundColor(.posTextSecondary)
+                                Text(L10n.t("%lld items", group.items.reduce(0){$0+$1.quantity})).font(PosTypography.micro).foregroundColor(.posTextSecondary)
                             }
                             .padding(.horizontal, 12).padding(.vertical, 8).background(Color.posAccentSoft)
                             ForEach(group.items) { item in
                                 HStack(spacing: 8) {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(item.skuName).font(.system(size: 13, weight: .semibold)).foregroundColor(.posTextPrimary).lineLimit(2)
+                                        Text(item.skuName).font(PosTypography.labelSemibold).foregroundColor(.posTextPrimary).lineLimit(2)
                                         if !item.customizations.isEmpty {
                                             Text(item.customizations.map { $0.displayName }.joined(separator: " • "))
-                                                .font(.system(size: 11)).foregroundColor(.posAccent).lineLimit(2)
+                                                .font(PosTypography.micro).foregroundColor(.posAccent).lineLimit(2)
                                         }
                                         if !item.comboSelections.isEmpty {
                                             Text(item.comboSelections.displaySummary)
-                                                .font(.system(size: 11)).foregroundColor(.posAccent).lineLimit(2)
+                                                .font(PosTypography.micro).foregroundColor(.posAccent).lineLimit(2)
                                         }
                                         Text("\(CurrencyUtils.formatRp(item.unitPrice)) × \(item.quantity)")
-                                            .font(.system(size: 11)).foregroundColor(.posTextSecondary)
+                                            .font(PosTypography.micro).foregroundColor(.posTextSecondary)
                                     }
                                     Spacer()
-                                    Text(CurrencyUtils.formatRp(item.lineTotal)).font(.system(size: 13, weight: .bold)).foregroundColor(.posTextPrimary)
+                                    Text(CurrencyUtils.formatRp(item.lineTotal)).font(PosTypography.labelBold).foregroundColor(.posTextPrimary)
                                 }
                                 .padding(.horizontal, 12).padding(.vertical, 8)
                                 .background(Color.posRowEven)
@@ -76,15 +76,15 @@ struct OrderSummaryPopup: View {
             }
             .background(Color.posBgLight)
             VStack(spacing: 6) {
-                HStack { Text("Sub Total").font(.system(size: 13)).foregroundColor(.posTextSecondary); Spacer(); Text(CurrencyUtils.formatRp(tab.subtotal)).font(.system(size: 13, weight: .semibold)).foregroundColor(.posTextPrimary) }
+                HStack { Text("Sub Total").font(PosTypography.label).foregroundColor(.posTextSecondary); Spacer(); Text(CurrencyUtils.formatRp(tab.subtotal)).font(PosTypography.labelSemibold).foregroundColor(.posTextPrimary) }
                 let d = Double(CurrencyUtils.digitsOnly(tab.discount)) ?? 0
-                if d > 0 { HStack { Text("Discount").font(.system(size: 13)).foregroundColor(.posTextSecondary); Spacer(); Text(CurrencyUtils.formatRp(d)).font(.system(size: 13, weight: .semibold)).foregroundColor(.posStatusVoid) } }
+                if d > 0 { HStack { Text("Discount").font(PosTypography.label).foregroundColor(.posTextSecondary); Spacer(); Text(CurrencyUtils.formatRp(d)).font(PosTypography.labelSemibold).foregroundColor(.posStatusVoid) } }
                 Divider()
-                HStack { Text("Total").font(.system(size: 18, weight: .bold)).foregroundColor(.posPrimary); Spacer(); Text(CurrencyUtils.formatRp(max(0, tab.subtotal - d))).font(.system(size: 18, weight: .bold)).foregroundColor(.posPrimary) }
+                HStack { Text("Total").font(PosTypography.topBarTitle).foregroundColor(.posPrimary); Spacer(); Text(CurrencyUtils.formatRp(max(0, tab.subtotal - d))).font(PosTypography.topBarTitle).foregroundColor(.posPrimary) }
                 if !tab.customer.isEmpty || !tab.remark.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
-                        if !tab.customer.isEmpty { HStack(spacing: 6) { Image(systemName: "person.fill").font(.system(size: 10)).foregroundColor(.posTextSecondary); Text(tab.customer).font(.system(size: 12)).foregroundColor(.posTextPrimary).lineLimit(1) } }
-                        if !tab.remark.isEmpty { HStack(spacing: 6) { Image(systemName: "note.text").font(.system(size: 10)).foregroundColor(.posTextSecondary); Text(tab.remark).font(.system(size: 12)).foregroundColor(.posTextSecondary).lineLimit(2) } }
+                        if !tab.customer.isEmpty { HStack(spacing: 6) { Image(systemName: "person.fill").font(PosTypography.micro).foregroundColor(.posTextSecondary); Text(tab.customer).font(PosTypography.caption).foregroundColor(.posTextPrimary).lineLimit(1) } }
+                        if !tab.remark.isEmpty { HStack(spacing: 6) { Image(systemName: "note.text").font(PosTypography.micro).foregroundColor(.posTextSecondary); Text(tab.remark).font(PosTypography.caption).foregroundColor(.posTextSecondary).lineLimit(2) } }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(8).background(Color.posAccentSoft.opacity(0.5)).clipShape(RoundedRectangle(cornerRadius: 8))
@@ -97,10 +97,10 @@ struct OrderSummaryPopup: View {
             Button("Close") { onClose() }
                 .buttonStyle(PosButtonStyle(filled: true))
                 .padding(12)
-                .background(Color.white)
+                .background(Color.posSurface)
         }
-        .frame(width: min(520, UIScreen.main.bounds.width - 32))
-        .frame(maxHeight: min(620, UIScreen.main.bounds.height * 0.82))
+        .frame(width: min(520, PosWindowMetrics.bounds.width - 32))
+        .frame(maxHeight: min(620, PosWindowMetrics.bounds.height * 0.82))
         .background(Color.posSurface)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shadow(color: Color.black.opacity(0.18), radius: 24, x: 0, y: 10)

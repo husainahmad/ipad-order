@@ -76,8 +76,8 @@ struct CustomerPickerPopup: View {
 
             footer
         }
-        .frame(width: min(560, UIScreen.main.bounds.width - 32))
-        .frame(maxHeight: min(660, UIScreen.main.bounds.height * 0.86))
+        .frame(width: min(560, PosWindowMetrics.bounds.width - 32))
+        .frame(maxHeight: min(660, PosWindowMetrics.bounds.height * 0.86))
         .background(Color.posSurface)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shadow(color: Color.black.opacity(0.18), radius: 24, x: 0, y: 10)
@@ -95,16 +95,16 @@ struct CustomerPickerPopup: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(LocalizedStringKey(mode == .search ? "Find Customer" : "New Customer"))
-                    .font(.system(size: 19, weight: .bold))
+                    .font(PosTypography.screenTitle)
                     .foregroundColor(.white)
                 Text(LocalizedStringKey(mode == .search ? "Search by mobile phone" : "Register before taking the order"))
-                    .font(.system(size: 13))
+                    .font(PosTypography.label)
                     .foregroundColor(.white.opacity(0.9))
             }
             Spacer()
             Button { onClose() } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(PosTypography.bodyBold)
                     .foregroundColor(.white)
                     .frame(width: 34, height: 34)
                     .background(Color.white.opacity(0.15))
@@ -124,16 +124,16 @@ struct CustomerPickerPopup: View {
             ZStack {
                 Circle().fill(Color.posAccentSoft).frame(width: 38, height: 38)
                 Image(systemName: "person.fill.checkmark")
-                    .font(.system(size: 15))
+                    .font(PosTypography.cardTitle)
                     .foregroundColor(.posAccent)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(customer.displayName)
-                    .font(.system(size: 14, weight: .bold))
+                    .font(PosTypography.bodyBold)
                     .foregroundColor(.posTextPrimary)
                     .lineLimit(1)
                 Text(LocalizedStringKey(customer.phoneValue.isEmpty ? "No phone on file" : customer.phoneValue))
-                    .font(.system(size: 12))
+                    .font(PosTypography.caption)
                     .foregroundColor(.posTextSecondary)
             }
             Spacer()
@@ -142,7 +142,7 @@ struct CustomerPickerPopup: View {
                 onClear()
             } label: {
                 Text("Remove")
-                    .font(.system(size: 12, weight: .bold))
+                    .font(PosTypography.captionBold)
                     .foregroundColor(.posStatusVoid)
                     .padding(.horizontal, 10).padding(.vertical, 6)
                     .background(Color.posStatusVoid.opacity(0.1))
@@ -161,10 +161,10 @@ struct CustomerPickerPopup: View {
     private var searchBox: some View {
         HStack(spacing: 8) {
             Image(systemName: "phone.fill")
-                .font(.system(size: 13))
+                .font(PosTypography.label)
                 .foregroundColor(.posTextSecondary)
             TextField("Mobile phone e.g. 0812 3456 7890", text: $picker.query)
-                .font(.system(size: 14))
+                .font(PosTypography.body)
                 .foregroundColor(.posTextPrimary)
                 .tint(.posAccent)
                 .keyboardType(.phonePad)
@@ -178,7 +178,7 @@ struct CustomerPickerPopup: View {
                     picker.clearResults()
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 15))
+                        .font(PosTypography.cardTitle)
                         .foregroundColor(.posTextSecondary)
                 }
                 .buttonStyle(.plain)
@@ -204,7 +204,7 @@ struct CustomerPickerPopup: View {
             HStack(spacing: 8) {
                 ProgressView().scaleEffect(0.8)
                 Text("Searching customers...")
-                    .font(.system(size: 13))
+                    .font(PosTypography.label)
                     .foregroundColor(.posTextSecondary)
                 Spacer()
             }
@@ -245,24 +245,24 @@ struct CustomerPickerPopup: View {
                 ZStack {
                     Circle().fill(Color.posAccentSoft).frame(width: 36, height: 36)
                     Text(initials(customer.displayName))
-                        .font(.system(size: 13, weight: .bold))
+                        .font(PosTypography.labelBold)
                         .foregroundColor(.posAccent)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(customer.displayName)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(PosTypography.bodySemibold)
                         .foregroundColor(.posTextPrimary)
                         .lineLimit(1)
                     HStack(spacing: 6) {
                         if !customer.phoneValue.isEmpty {
                             Text(customer.phoneValue)
-                                .font(.system(size: 12))
+                                .font(PosTypography.caption)
                                 .foregroundColor(.posTextSecondary)
                         }
                         if !customer.emailValue.isEmpty {
-                            Text("•").font(.system(size: 10)).foregroundColor(.posTextSecondary)
+                            Text("•").font(PosTypography.micro).foregroundColor(.posTextSecondary)
                             Text(customer.emailValue)
-                                .font(.system(size: 12))
+                                .font(PosTypography.caption)
                                 .foregroundColor(.posTextSecondary)
                                 .lineLimit(1)
                         }
@@ -270,7 +270,7 @@ struct CustomerPickerPopup: View {
                 }
                 Spacer()
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(PosTypography.captionSemibold)
                     .foregroundColor(.posTextSecondary)
             }
             .padding(.horizontal, 12)
@@ -289,10 +289,10 @@ struct CustomerPickerPopup: View {
                 .font(.system(size: 26))
                 .foregroundColor(color)
             Text(LocalizedStringKey(title))
-                .font(.system(size: 14, weight: .bold))
+                .font(PosTypography.bodyBold)
                 .foregroundColor(.posTextPrimary)
             Text(detail)
-                .font(.system(size: 12))
+                .font(PosTypography.caption)
                 .foregroundColor(.posTextSecondary)
                 .multilineTextAlignment(.center)
             Button(LocalizedStringKey(actionTitle), action: action)
@@ -322,10 +322,10 @@ struct CustomerPickerPopup: View {
             if let error = picker.registerError {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 11))
+                        .font(PosTypography.micro)
                         .foregroundColor(.posStatusVoid)
                     Text(error)
-                        .font(.system(size: 12))
+                        .font(PosTypography.caption)
                         .foregroundColor(.posStatusVoid)
                     Spacer()
                 }
@@ -342,14 +342,14 @@ struct CustomerPickerPopup: View {
                        keyboard: UIKeyboardType = .default) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(LocalizedStringKey(title))
-                .font(.system(size: 11, weight: .semibold))
+                .font(PosTypography.microBold)
                 .foregroundColor(.posTextSecondary)
             HStack(spacing: 8) {
                 Image(systemName: icon)
-                    .font(.system(size: 12))
+                    .font(PosTypography.caption)
                     .foregroundColor(.posTextSecondary)
                 TextField(LocalizedStringKey(placeholder), text: text)
-                    .font(.system(size: 14))
+                    .font(PosTypography.body)
                     .foregroundColor(.posTextPrimary)
                     .tint(.posAccent)
                     .keyboardType(keyboard)

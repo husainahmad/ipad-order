@@ -36,7 +36,7 @@ struct DailyReportView: View {
             volumeSection
             if let error = viewModel.error, !error.isEmpty {
                 Text(error)
-                    .font(.system(size: 14))
+                    .font(PosTypography.body)
                     .foregroundColor(.posStatusVoid)
                     .padding(8)
             }
@@ -54,7 +54,7 @@ struct DailyReportView: View {
                     .font(.system(size: 16))
                     .foregroundColor(.white.opacity(0.9))
                 Text("Daily Report")
-                    .font(.system(size: 20, weight: .bold))
+                    .font(PosTypography.screenTitle)
                     .foregroundColor(.white)
             }
             Spacer()
@@ -62,7 +62,7 @@ struct DailyReportView: View {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(PosTypography.cardTitleBold)
                     .foregroundColor(.white)
                     .frame(width: 36, height: 36)
                     .background(Color.white.opacity(0.15))
@@ -82,7 +82,7 @@ struct DailyReportView: View {
                     .foregroundColor(.posPrimary)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("START")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(PosTypography.microBold)
                         .foregroundColor(.posTextSecondary)
                     DatePicker("", selection: $startDateValue, displayedComponents: .date)
                         .labelsHidden()
@@ -100,7 +100,7 @@ struct DailyReportView: View {
                     .foregroundColor(.posPrimary)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("END")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(PosTypography.microBold)
                         .foregroundColor(.posTextSecondary)
                     DatePicker("", selection: $endDateValue, displayedComponents: .date)
                         .labelsHidden()
@@ -122,7 +122,7 @@ struct DailyReportView: View {
                     Image(systemName: "magnifyingglass")
                     Text("Load Report")
                 }
-                .font(.system(size: 14, weight: .semibold))
+                .font(PosTypography.bodySemibold)
             }
             .buttonStyle(PosButtonStyle(filled: true))
             .frame(width: 180)
@@ -155,7 +155,7 @@ struct DailyReportView: View {
 
     private func colHeader(_ title: String, _ width: CGFloat) -> some View {
         Text(LocalizedStringKey(title))
-            .font(.system(size: 13, weight: .bold))
+            .font(PosTypography.labelBold)
             .foregroundColor(.posTextPrimary)
             .frame(width: width, alignment: .leading)
     }
@@ -181,20 +181,20 @@ struct DailyReportView: View {
         let totals = viewModel.totals
         return HStack(spacing: 20) {
             Text("TOTAL")
-                .font(.system(size: 15, weight: .bold))
+                .font(PosTypography.cardTitleBold)
                 .foregroundColor(.white)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
                 .background(Color.posAccent)
                 .clipShape(Capsule())
             Text(L10n.t("QTY: %lld", totals.qty))
-                .font(.system(size: 14, weight: .semibold))
+                .font(PosTypography.bodySemibold)
                 .foregroundColor(.posTextPrimary)
             Text("Net: \(CurrencyUtils.formatRp(totals.net))")
-                .font(.system(size: 15, weight: .bold))
+                .font(PosTypography.cardTitleBold)
                 .foregroundColor(.posPrimary)
             Text("Discount: \(CurrencyUtils.formatRp(totals.discount))")
-                .font(.system(size: 14, weight: .semibold))
+                .font(PosTypography.bodySemibold)
                 .foregroundColor(.posStatusVoid)
             Spacer()
         }
@@ -211,7 +211,7 @@ struct DailyReportView: View {
                     .font(.system(size: 16))
                     .foregroundColor(.white)
                 Text("Order Volume")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(PosTypography.subTitle)
                     .foregroundColor(.white)
                 Spacer()
             }
@@ -243,10 +243,10 @@ struct DailyReportView: View {
                 .frame(width: 10, height: 10)
             VStack(alignment: .leading, spacing: 2) {
                 Text(value)
-                    .font(.system(size: 20, weight: .bold))
+                    .font(PosTypography.screenTitle)
                     .foregroundColor(color)
                 Text(LocalizedStringKey(title))
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(PosTypography.captionSemibold)
                     .foregroundColor(.posTextSecondary)
             }
         }
@@ -266,7 +266,7 @@ private struct DailyReportRowView: View {
             cell(CurrencyUtils.formatRp(row.discount), width: 110)
             Spacer()
         }
-        .font(.system(size: 13))
+        .font(PosTypography.label)
         .foregroundColor(.posTextPrimary)
         .padding(.horizontal, 4)
         .frame(height: 40)

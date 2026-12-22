@@ -17,7 +17,7 @@ struct OrderRow: View {
                     .foregroundColor(.posTextPrimary)
                     .lineLimit(1)
                 HStack(spacing: 4) {
-                    Image(systemName: "clock").font(.system(size: 10)).foregroundColor(.posTextSecondary)
+                    Image(systemName: "clock").font(PosTypography.micro).foregroundColor(.posTextSecondary)
                     Text(TimeUtils.toJakarta(order.createdAtValue))
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundColor(.posTextSecondary)
@@ -33,16 +33,16 @@ struct OrderRow: View {
                     ZStack {
                         Circle().fill(Color.posAccentSoft).frame(width: 26, height: 26)
                         Text(String(order.customerNameValue.prefix(1)).uppercased())
-                            .font(.system(size: 11, weight: .bold)).foregroundColor(.posAccent)
+                            .font(PosTypography.microBold).foregroundColor(.posAccent)
                     }
                 } else {
                     ZStack {
                         Circle().fill(Color.posDivider.opacity(0.5)).frame(width: 26, height: 26)
-                        Image(systemName: "person.fill").font(.system(size: 11)).foregroundColor(.posTextSecondary)
+                        Image(systemName: "person.fill").font(PosTypography.micro).foregroundColor(.posTextSecondary)
                     }
                 }
                 Text(order.customerNameValue.isEmpty ? "—" : order.customerNameValue)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(PosTypography.labelMedium)
                     .foregroundColor(.posTextPrimary)
                     .lineLimit(1)
             }
@@ -59,8 +59,8 @@ struct OrderRow: View {
                 .frame(width: rel(0.8))
 
             HStack(spacing: 5) {
-                Image(systemName: statusIcon).font(.system(size: 11, weight: .bold))
-                Text(order.statusValue.uppercased()).font(.system(size: 11, weight: .bold)).lineLimit(1)
+                Image(systemName: statusIcon).font(PosTypography.microBold)
+                Text(order.statusValue.uppercased()).font(PosTypography.microBold).lineLimit(1)
             }
             .foregroundColor(statusColor)
             .padding(.horizontal, 10).padding(.vertical, 5)
@@ -91,9 +91,9 @@ struct OrderRow: View {
 
             HStack(spacing: 4) {
                 Image(systemName: order.storeServiceTypesId == 3 ? "takeoutbag.and.cup.and.straw" : "fork.knife")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(PosTypography.microBold)
                 Text(LocalizedStringKey(order.storeServiceTypesId == 3 ? "TAKE" : "DINE"))
-                    .font(.system(size: 11, weight: .bold))
+                    .font(PosTypography.microBold)
             }
             .foregroundColor(typeColor)
             .padding(.horizontal, 9).padding(.vertical, 5)
@@ -103,7 +103,7 @@ struct OrderRow: View {
             .frame(width: rel(0.8))
 
             Image(systemName: "chevron.right")
-                .font(.system(size: 11, weight: .semibold))
+                .font(PosTypography.microBold)
                 .foregroundColor(.posTextSecondary.opacity(0.6))
                 .frame(width: 24)
         }

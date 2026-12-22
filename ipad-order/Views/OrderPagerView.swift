@@ -3,9 +3,13 @@ import SwiftUI
 struct OrderPagerView: View {
     @EnvironmentObject var formVM: OrderFormViewModel
     @EnvironmentObject var ordersVM: OrdersViewModel
+    @EnvironmentObject var session: AppSession
+    @Environment(\.dependencies) private var dependencies
+    @State private var showSettings = false
 
     var body: some View {
         VStack(spacing: 0) {
+            appBar
             tabHeader
             TabView(selection: pageBinding) {
                 OrdersView()
@@ -22,6 +26,10 @@ struct OrderPagerView: View {
                 }
             }
         }
+        .sheet(isPresented: $showSettings) {
+            SettingsView(container: dependencies)
+                .environmentObject(session)
+        }
         .alert(isPresented: $showRemoveConfirm) {
             Alert(title: Text("Close order"),
                   message: Text("Close this order? This will remove the order."),
@@ -31,6 +39,21 @@ struct OrderPagerView: View {
                     }
                   },
                   secondaryButton: .cancel(Text("Cancel")))
+        }
+    }
+
+    private var appBar: some View {
+        PosTopBar(icon: "cart.fill",
+                  title: L10n.t("Quick Order"),
+                  subtitle: L10n.t("Cashier: %@", session.username)) {
+            PosTopBarButton(title: nil, icon: "gearshape.fill", accessibilityLabel: "Settings") {
+                showSettings = true
+            }
+            PosTopBarButton(title: "Logout",
+                            icon: "rectangle.portrait.and.arrow.right",
+                            role: .destructive) {
+                session.logOut()
+            }
         }
     }
 
@@ -91,44 +114,52 @@ struct OrderPagerView: View {
                          highlighted: Bool = false,
                          action: @escaping () -> Void,
                          onClose: (() -> Void)? = nil) -> some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: icon)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(highlighted ? .white : (isSelected ? .white : .posTextSecondary))
+        HStack(spacing: 4) {
+            Button(action: action) {
+                HStack(spacing: 8) {
+                    Image(systemName: icon)
+                        .font(PosTypography.labelSemibold)
+                        .foregroundColor(highlighted ? .white : (isSelected ? .white : .posTextSecondary))
 
-                Text(LocalizedStringKey(title))
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundColor(highlighted ? .white : (isSelected ? .white : .posTextPrimary))
-
-                if isCloseable {
-                    Button(action: { onClose?() }) {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundColor(isSelected ? .white : .posGrayButton)
-                            .frame(width: 26, height: 26)
-                            .background(isSelected ? Color.white.opacity(0.2) : Color.posSurfaceContainerHigh)
-                            .clipShape(Circle())
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
+                    Text(LocalizedStringKey(title))
+                        .font(PosTypography.labelBold)
+                        .foregroundColor(highlighted ? .white : (isSelected ? .white : .posTextPrimary))
+                        .lineLimit(1)
                 }
+                .padding(.leading, 14)
+                .padding(.trailing, isCloseable ? 4 : 14)
+                .frame(height: 40)
+                .contentShape(Rectangle())
             }
-            .padding(.leading, 14)
-            .padding(.trailing, isCloseable ? 8 : 14)
-            .frame(height: 40)
-            .background(highlighted
-                        ? AnyShapeStyle(Color.posAccentGradient)
-                        : (isSelected ? AnyShapeStyle(Color.posPrimary) : AnyShapeStyle(Color.posSurfaceContainerHigh)))
-            .overlay(
-                RoundedRectangle(cornerRadius: PosShape.cornerMedium)
-                    .stroke(highlighted ? Color.clear : (isSelected ? Color.clear : Color.posOutlineVariant), lineWidth: 1)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: PosShape.cornerMedium))
-            .shadow(color: (isSelected || highlighted) ? Color.black.opacity(0.2) : Color.clear, radius: 6, x: 0, y: 2)
-            .animation(nil, value: isSelected)
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+
+            if isCloseable {
+                Button(action: { onClose?() }) {
+                    Image(systemName: "xmark")
+                        .font(PosTypography.microBold)
+                        .foregroundColor(isSelected ? .white : .posGrayButton)
+                        .frame(width: 26, height: 26)
+                        .background(isSelected ? Color.white.opacity(0.2) : Color.posSurfaceContainerHigh)
+                        .clipShape(Circle())
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(LocalizedStringKey("Close order")))
+                .padding(.trailing, 2)
+            }
         }
-        .buttonStyle(.plain)
+        .background(highlighted
+                    ? AnyShapeStyle(Color.posAccentGradient)
+                    : (isSelected ? AnyShapeStyle(Color.posPrimary) : AnyShapeStyle(Color.posSurfaceContainerHigh)))
+        .overlay(
+            RoundedRectangle(cornerRadius: PosShape.cornerMedium)
+                .stroke(highlighted ? Color.clear : (isSelected ? Color.clear : Color.posOutlineVariant), lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: PosShape.cornerMedium))
+        .shadow(color: (isSelected || highlighted) ? Color.black.opacity(0.2) : Color.clear, radius: 6, x: 0, y: 2)
+        .animation(nil, value: isSelected)
     }
 
     private func confirmAndRemove(_ id: Int) {
@@ -145,5 +176,6 @@ struct OrderPagerView: View {
     return OrderPagerView()
         .environmentObject(container.makeOrderFormViewModel())
         .environmentObject(container.makeOrdersViewModel())
+        .environmentObject(AppSession())
         .environment(\.dependencies, container)
 }

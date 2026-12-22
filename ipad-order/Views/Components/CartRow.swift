@@ -21,14 +21,14 @@ struct CartRow: View {
         return HStack(spacing: 2) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.skuName)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(PosTypography.labelSemibold)
                     .foregroundColor(.posTextPrimary)
                     .lineLimit(1)
                     .truncationMode(.tail)
 
                 if !item.customizations.isEmpty {
                     Text(item.customizations.map { $0.displayName }.joined(separator: " • "))
-                        .font(.system(size: 10, weight: .medium))
+                        .font(PosTypography.micro)
                         .foregroundColor(.posAccent)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -36,7 +36,7 @@ struct CartRow: View {
 
                 if !item.comboSelections.isEmpty {
                     Text(item.comboSelections.displaySummary)
-                        .font(.system(size: 10, weight: .medium))
+                        .font(PosTypography.micro)
                         .foregroundColor(.posAccent)
                         .lineLimit(2)
                         .truncationMode(.tail)
@@ -45,7 +45,7 @@ struct CartRow: View {
                 if let remark = item.remark?.trimmingCharacters(in: .whitespacesAndNewlines),
                    !remark.isEmpty {
                     Text("Note: \(remark)")
-                        .font(.system(size: 10, weight: .medium))
+                        .font(PosTypography.micro)
                         .foregroundColor(.posTextSecondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -67,14 +67,14 @@ struct CartRow: View {
             .accessibilityLabel(Text(LocalizedStringKey(isSingle ? "Delete" : "Decrease")))
 
             Text("\(item.quantity)")
-                .font(.system(size: 13, weight: .bold))
+                .font(PosTypography.labelBold)
                 .foregroundColor(.posTextPrimary)
                 .frame(width: 24)
                 .animation(.spring(response: 0.28, dampingFraction: 0.6), value: item.quantity)
 
             Button(action: onIncrement) {
                 Image(systemName: "plus")
-                    .font(.system(size: 12, weight: .bold))
+                    .font(PosTypography.captionBold)
                     .foregroundColor(.white)
                     .frame(width: 28, height: 28)
                     .background(Color.posAccent)
@@ -87,7 +87,7 @@ struct CartRow: View {
             .accessibilityLabel(Text(LocalizedStringKey("Increase")))
 
             Text(CurrencyUtils.formatRp(item.lineTotal))
-                .font(.system(size: 12, weight: .bold))
+                .font(PosTypography.captionBold)
                 .foregroundColor(.posTextPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
@@ -96,7 +96,7 @@ struct CartRow: View {
             if !isSingle {
                 Button(action: onDelete) {
                     Image(systemName: "trash")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(PosTypography.microBold)
                         .foregroundColor(.white)
                         .frame(width: 28, height: 28)
                         .background(Color.posStatusVoid)

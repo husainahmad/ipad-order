@@ -43,8 +43,6 @@ struct OrderConfirmPopup: View {
                                                                 printer: printer))
     }
 
-    private let denominations: [Double] = [1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000]
-
     private var isCartMode: Bool { existingOrder == nil }
 
     /// A cart-mode payment can only go ahead on an order that is currently confirmed.
@@ -87,10 +85,10 @@ struct OrderConfirmPopup: View {
                                 .scaleEffect(1.4)
                                 .tint(.posAccent)
                             Text("Processing payment...")
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(PosTypography.cardTitle)
                                 .foregroundColor(.posTextPrimary)
                             Text("Please wait")
-                                .font(.system(size: 13))
+                                .font(PosTypography.label)
                                 .foregroundColor(.posTextSecondary)
                         }
                         .padding(24)
@@ -125,8 +123,8 @@ struct OrderConfirmPopup: View {
                 }
             }
         }
-        .frame(width: min(920, UIScreen.main.bounds.width - 32))
-        .frame(height: min(680, UIScreen.main.bounds.height * 0.86))
+        .frame(width: min(920, PosWindowMetrics.bounds.width - 32))
+        .frame(height: min(680, PosWindowMetrics.bounds.height * 0.86))
         .background(Color.posSurface)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shadow(color: Color.black.opacity(0.18), radius: 24, x: 0, y: 10)
@@ -139,7 +137,7 @@ struct OrderConfirmPopup: View {
     private var header: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(LocalizedStringKey(isCartMode ? "Confirm Order & Payment" : "Payment")).font(.system(size: 20, weight: .bold)).foregroundColor(.white)
+                Text(LocalizedStringKey(isCartMode ? "Confirm Order & Payment" : "Payment")).font(PosTypography.screenTitle).foregroundColor(.white)
                 Group {
                     if isCartMode {
                         Text("Review your order and choose a payment method")
@@ -147,13 +145,15 @@ struct OrderConfirmPopup: View {
                         Text("Order #\(existingOrder?.orderNoValue ?? "")")
                     }
                 }
-                .font(.system(size: 14)).foregroundColor(.white.opacity(0.9))
+                .font(PosTypography.body).foregroundColor(.white.opacity(0.9))
             }
             Spacer()
             Button { onClose() } label: {
-                Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundColor(.white)
+                Image(systemName: "xmark").font(PosTypography.cardTitleBold).foregroundColor(.white)
                     .frame(width: 36, height: 36).background(Color.white.opacity(0.15)).clipShape(Circle())
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
             }.buttonStyle(.plain)
+            .accessibilityLabel(Text(LocalizedStringKey("Close")))
         }
         .padding(14)
         .background(Color.posPrimaryGradient)
@@ -162,13 +162,13 @@ struct OrderConfirmPopup: View {
     private var orderSummaryBox: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Order Summary").font(.system(size: 18, weight: .bold)).foregroundColor(.posPrimary)
+                Text("Order Summary").font(PosTypography.topBarTitle).foregroundColor(.posPrimary)
                 Spacer()
-                Text(L10n.t("%lld item(s)", totalItemCount)).font(.system(size: 14, weight: .bold)).foregroundColor(.posAccent)
+                Text(L10n.t("%lld item(s)", totalItemCount)).font(PosTypography.bodyBold).foregroundColor(.posAccent)
             }
             VStack(spacing: 0) {
                 ForEach(displayGroups) { group in
-                    Text(group.productName).font(.system(size: 14, weight: .bold)).foregroundColor(.posPrimary)
+                    Text(group.productName).font(PosTypography.bodyBold).foregroundColor(.posPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.vertical, 7).background(Color.posRowOdd)
                     ForEach(group.lines) { line in ConfirmLineRow(line: line) }
                 }
@@ -182,25 +182,25 @@ struct OrderConfirmPopup: View {
 
     private var totalsBox: some View {
         VStack(spacing: 6) {
-            HStack { Text("Sub Total").font(.system(size: 14)).foregroundColor(.posTextPrimary); Spacer()
-                Text(CurrencyUtils.formatRp(subTotalValue)).font(.system(size: 14, weight: .bold)).foregroundColor(.posTextPrimary) }
-            HStack { Text("Discount").font(.system(size: 14)).foregroundColor(.posTextPrimary); Spacer()
-                Text(CurrencyUtils.formatRp2(discountValue)).font(.system(size: 14, weight: .bold)).foregroundColor(.posStatusVoid) }
+            HStack { Text("Sub Total").font(PosTypography.body).foregroundColor(.posTextPrimary); Spacer()
+                Text(CurrencyUtils.formatRp(subTotalValue)).font(PosTypography.bodyBold).foregroundColor(.posTextPrimary) }
+            HStack { Text("Discount").font(PosTypography.body).foregroundColor(.posTextPrimary); Spacer()
+                Text(CurrencyUtils.formatRp2(discountValue)).font(PosTypography.bodyBold).foregroundColor(.posStatusVoid) }
             Divider()
-            HStack { Text("Total").font(.system(size: 20, weight: .bold)).foregroundColor(.posPrimary); Spacer()
-                Text(CurrencyUtils.formatRp(totalValue)).font(.system(size: 20, weight: .bold)).foregroundColor(.posPrimary) }
+            HStack { Text("Total").font(PosTypography.screenTitle).foregroundColor(.posPrimary); Spacer()
+                Text(CurrencyUtils.formatRp(totalValue)).font(PosTypography.screenTitle).foregroundColor(.posPrimary) }
         }.padding(16).background(Color.posBgLight).cornerRadius(8)
     }
 
     private var inputsBox: some View {
         VStack(spacing: 12) {
             HStack {
-                Text("Order Details").font(.system(size: 16, weight: .bold)).foregroundColor(.posPrimary)
+                Text("Order Details").font(PosTypography.subTitle).foregroundColor(.posPrimary)
                 Spacer()
                 if needsReconfirm {
                     HStack(spacing: 4) {
-                        Image(systemName: "exclamationmark.circle.fill").font(.system(size: 10))
-                        Text("Re-confirm to apply changes").font(.system(size: 10, weight: .semibold))
+                        Image(systemName: "exclamationmark.circle.fill").font(PosTypography.micro)
+                        Text("Re-confirm to apply changes").font(PosTypography.microBold)
                     }
                     .foregroundColor(.posStatusConfirmed)
                 }
@@ -221,8 +221,8 @@ struct OrderConfirmPopup: View {
     /// cashier's finger.
     private func fieldHeader(icon: String, title: String, field: EditField) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: icon).font(.system(size: 11)).foregroundColor(.posTextSecondary)
-            Text(LocalizedStringKey(title)).font(.system(size: 12, weight: .semibold)).foregroundColor(.posTextSecondary)
+            Image(systemName: icon).font(PosTypography.micro).foregroundColor(.posTextSecondary)
+            Text(LocalizedStringKey(title)).font(PosTypography.captionSemibold).foregroundColor(.posTextSecondary)
             Spacer()
             Button {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -232,9 +232,9 @@ struct OrderConfirmPopup: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: editingField == field ? "checkmark" : "pencil")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(PosTypography.microBold)
                     Text(LocalizedStringKey(editingField == field ? "Done" : "Edit"))
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(PosTypography.microBold)
                 }
                 .foregroundColor(.posPrimary)
             }
@@ -254,10 +254,10 @@ struct OrderConfirmPopup: View {
                 .transition(.opacity)
             } else {
                 HStack(spacing: 8) {
-                    Image(systemName: tab.storeServiceTypesId == 3 ? "takeoutbag.and.cup.and.straw" : "fork.knife").font(.system(size: 13)).foregroundColor(tab.storeServiceTypesId == 3 ? .posStatusConfirmed : .posPrimary)
-                    Text(LocalizedStringKey(tab.storeServiceTypesId == 3 ? "TAKE AWAY" : "DINE IN")).font(.system(size: 13, weight: .bold)).foregroundColor(.posTextPrimary)
+                    Image(systemName: tab.storeServiceTypesId == 3 ? "takeoutbag.and.cup.and.straw" : "fork.knife").font(PosTypography.label).foregroundColor(tab.storeServiceTypesId == 3 ? .posStatusConfirmed : .posPrimary)
+                    Text(LocalizedStringKey(tab.storeServiceTypesId == 3 ? "TAKE AWAY" : "DINE IN")).font(PosTypography.labelBold).foregroundColor(.posTextPrimary)
                     Spacer()
-                    Image(systemName: "checkmark.circle.fill").font(.system(size: 13)).foregroundColor(.posAccent)
+                    Image(systemName: "checkmark.circle.fill").font(PosTypography.label).foregroundColor(.posAccent)
                 }
                 .padding(.horizontal, 12).frame(height: 44)
                 .background(Color.posAccentSoft)
@@ -277,7 +277,7 @@ struct OrderConfirmPopup: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: tab.customer.isEmpty ? "person.badge.plus" : "person.fill.checkmark")
-                        .font(.system(size: 13))
+                        .font(PosTypography.label)
                         .foregroundColor(tab.customer.isEmpty ? .posTextSecondary.opacity(0.6) : .posPrimary)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(LocalizedStringKey(tab.customer.isEmpty ? "Walk-in" : tab.customer))
@@ -288,7 +288,7 @@ struct OrderConfirmPopup: View {
                         // phone so the cashier can confirm they picked the right one.
                         if let phone = tab.customerRecord?.phoneValue, !phone.isEmpty {
                             Text(phone)
-                                .font(.system(size: 11))
+                                .font(PosTypography.micro)
                                 .foregroundColor(.posTextSecondary)
                                 .lineLimit(1)
                         }
@@ -296,18 +296,18 @@ struct OrderConfirmPopup: View {
                     Spacer()
                     if tab.customerRecord != nil {
                         Text(L10n.t("ID %lld", tab.customerRecord?.id ?? -1))
-                            .font(.system(size: 10, weight: .bold))
+                            .font(PosTypography.microBold)
                             .foregroundColor(.posPrimary)
                             .padding(.horizontal, 6).padding(.vertical, 3)
                             .background(Color.posAccentSoft)
                             .clipShape(Capsule())
                     } else {
                         Text("Search or register")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(PosTypography.microBold)
                             .foregroundColor(.posPrimary)
                     }
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(PosTypography.microBold)
                         .foregroundColor(.posTextSecondary)
                 }
                 .padding(.horizontal, 12).frame(minHeight: 44)
@@ -319,7 +319,7 @@ struct OrderConfirmPopup: View {
             .buttonStyle(.plain)
             .accessibilityHint(Text(LocalizedStringKey("Search an existing customer by phone or register a new one")))
             if tab.customerRecord == nil {
-                Text("No customer linked — this sale is recorded as a walk-in").font(.system(size: 11)).foregroundColor(.posTextSecondary)
+                Text("No customer linked — this sale is recorded as a walk-in").font(PosTypography.micro).foregroundColor(.posTextSecondary)
             }
         }
     }
@@ -328,19 +328,19 @@ struct OrderConfirmPopup: View {
         VStack(alignment: .leading, spacing: 6) {
             fieldHeader(icon: "tag.fill", title: "Discount", field: .discount)
             HStack(spacing: 8) {
-                Text("Rp.").font(.system(size: 14, weight: .semibold)).foregroundColor(.posTextSecondary)
+                Text("Rp.").font(PosTypography.bodySemibold).foregroundColor(.posTextSecondary)
                 if editingField == .discount {
                     TextField("0", text: confirmDiscountBinding)
-                        .font(.system(size: 13, weight: .medium)).foregroundColor(.posTextPrimary)
+                        .font(PosTypography.labelMedium).foregroundColor(.posTextPrimary)
                         .tint(.posAccent).keyboardType(.numberPad)
                     if discountValue > 0 {
                         Button { formVM?.setDiscount("0") } label: {
-                            Image(systemName: "xmark.circle.fill").font(.system(size: 13)).foregroundColor(.posTextSecondary)
+                            Image(systemName: "xmark.circle.fill").font(PosTypography.label).foregroundColor(.posTextSecondary)
                         }.buttonStyle(.plain)
                     }
                 } else {
                     Text(LocalizedStringKey(discountValue > 0 ? CurrencyUtils.formatRp(discountValue).replacingOccurrences(of: "Rp.", with: "") : "0"))
-                        .font(.system(size: 13, weight: .bold)).foregroundColor(discountValue > 0 ? .posStatusVoid : .posTextSecondary)
+                        .font(PosTypography.labelBold).foregroundColor(discountValue > 0 ? .posStatusVoid : .posTextSecondary)
                     Spacer()
                 }
             }
@@ -349,7 +349,7 @@ struct OrderConfirmPopup: View {
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(editingField == .discount ? Color.posAccent.opacity(0.6) : Color.posOutlineVariant, lineWidth: editingField == .discount ? 1.5 : 1))
             .clipShape(RoundedRectangle(cornerRadius: 10))
             if discountValue > 0 && editingField != .discount {
-                Text("Discount applied from cart").font(.system(size: 11)).foregroundColor(.posStatusVoid)
+                Text("Discount applied from cart").font(PosTypography.micro).foregroundColor(.posStatusVoid)
             }
         }
     }
@@ -360,7 +360,7 @@ struct OrderConfirmPopup: View {
             Group {
                 if editingField == .note {
                     TextField("Add note e.g. less sugar, no ice", text: confirmRemarkBinding)
-                        .font(.system(size: 13)).foregroundColor(.posTextPrimary).tint(.posAccent)
+                        .font(PosTypography.label).foregroundColor(.posTextPrimary).tint(.posAccent)
                 } else {
                     Text(LocalizedStringKey(tab.remark.isEmpty ? "No notes" : tab.remark))
                         .font(.system(size: 13, weight: tab.remark.isEmpty ? .regular : .medium))
@@ -386,10 +386,10 @@ struct OrderConfirmPopup: View {
             formVM?.setStoreServiceType(id)
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: icon).font(.system(size: 14)).foregroundColor(selected ? .posAccent : .posGrayButton)
+                Image(systemName: icon).font(PosTypography.body).foregroundColor(selected ? .posAccent : .posGrayButton)
                 Text(LocalizedStringKey(title)).font(.system(size: 14, weight: selected ? .bold : .regular)).foregroundColor(selected ? .posTextPrimary : .posTextSecondary)
                 Spacer()
-                if selected { Image(systemName: "checkmark.circle.fill").font(.system(size: 14)).foregroundColor(.posAccent) }
+                if selected { Image(systemName: "checkmark.circle.fill").font(PosTypography.body).foregroundColor(.posAccent) }
             }.padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 44)
                 .background(selected ? Color.posAccentSoft : Color.posBgLight)
                 .overlay(RoundedRectangle(cornerRadius: PosShape.cornerMedium).stroke(selected ? Color.posAccent : Color.posDivider, lineWidth: selected ? 2 : 1))
@@ -400,72 +400,15 @@ struct OrderConfirmPopup: View {
     private var paymentSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Select Payment Method").font(.system(size: 18, weight: .bold)).foregroundColor(.posPrimary)
+                Text("Select Payment Method").font(PosTypography.sectionTitle).foregroundColor(.posPrimary)
                 Spacer()
-                Text("Total : \(CurrencyUtils.formatRp(totalValue))").font(.system(size: 13, weight: .bold)).foregroundColor(.posTextSecondary)
+                Text("Total : \(CurrencyUtils.formatRp(totalValue))").font(PosTypography.captionBold).foregroundColor(.posTextSecondary)
             }
-            paymentSelector
-            Group {
-                if selectedPayment == 1 { cashPanel } else {
-                    Color.clear.frame(height: 230).overlay(Text(LocalizedStringKey(selectedPayment == 2 ? "Scan QR Code" : "Tap card on reader")).font(.system(size: 12)).foregroundColor(.posTextSecondary))
-                }
-            }.frame(height: 230).animation(.easeInOut(duration: 0.15), value: selectedPayment)
-            if let status = paymentVM.statusMessage { Text(status).font(.system(size: 13)).foregroundColor(.posStatusVoid).frame(maxWidth: .infinity, alignment: .leading) }
+            PosPaymentControls(selectedPayment: $selectedPayment,
+                               cashReceived: $cashReceived,
+                               total: totalValue)
+            if let status = paymentVM.statusMessage { Text(status).font(PosTypography.captionSemibold).foregroundColor(.posStatusVoid).frame(maxWidth: .infinity, alignment: .leading) }
         }.padding(16).background(Color.posBgLight).cornerRadius(8)
-    }
-
-    private var paymentSelector: some View {
-        HStack(spacing: 12) {
-            paymentCard(title: "Scan QR Code", icon: "qrcode", id: 2)
-            paymentCard(title: "Pay by Card", icon: "creditcard", id: 3)
-            paymentCard(title: "Cash", icon: "banknote", id: 1)
-        }
-    }
-
-    private func paymentCard(title: String, icon: String, id: Int) -> some View {
-        let selected = selectedPayment == id
-        return Button { selectedPayment = id; if id == 1 { cashReceived = 0 } } label: {
-            VStack(spacing: 8) {
-                ZStack { Circle().fill(selected ? Color.posAccentSoft : Color.posBgLight).frame(width: 52, height: 52)
-                    Image(systemName: icon).font(.system(size: 24)).foregroundColor(selected ? .posAccent : .posGrayButton) }
-                Text(LocalizedStringKey(title)).font(.system(size: 13, weight: selected ? .bold : .regular)).foregroundColor(selected ? .posPrimaryDark : .posTextSecondary)
-                if selected { Image(systemName: "checkmark.circle.fill").font(.system(size: 14)).foregroundColor(.posAccent) }
-            }.frame(maxWidth: .infinity).padding(.vertical, 14)
-                .background(selected ? Color.posRowEven : Color.posBgLight)
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? Color.posAccent : Color.posDivider, lineWidth: selected ? 2 : 1))
-                .clipShape(RoundedRectangle(cornerRadius: 12)).shadow(color: selected ? Color.posAccent.opacity(0.2) : Color.clear, radius: 6, x: 0, y: 2)
-        }.buttonStyle(.plain)
-    }
-
-    private var cashPanel: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-                        ForEach(denominations, id: \.self) { amount in
-                            Button { cashReceived += amount; UIImpactFeedbackGenerator(style: .light).impactOccurred() } label: {
-                                Text(CurrencyUtils.formatRp(amount).replacingOccurrences(of: "Rp.", with: "").trimmingCharacters(in: .whitespaces))
-                                    .font(.system(size: 13, weight: .bold)).foregroundColor(.posTextPrimary)
-                                    .frame(maxWidth: .infinity, minHeight: 44).background(Color.posRowEven)
-                                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.posDivider, lineWidth: 1)).clipShape(RoundedRectangle(cornerRadius: 10))
-                                    .shadow(color: Color.black.opacity(0.04), radius: 3, x: 0, y: 1)
-                            }.buttonStyle(.plain)
-                        }
-                    }
-                    HStack(spacing: 4) {
-                        Button("CLEAR") { cashReceived = 0 }.buttonStyle(PosButtonStyle(filled: false, outlineColor: .posStatusVoid))
-                        Button("EXACT") { cashReceived = totalValue }.buttonStyle(PosButtonStyle(filled: true))
-                    }
-                    .padding(.top, 8)
-                }.frame(maxWidth: .infinity).frame(minWidth: 260)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Cash Received").font(.system(size: 11)).foregroundColor(.posTextSecondary)
-                    Text(CurrencyUtils.formatRp(cashReceived)).font(.system(size: 14, weight: .bold)).foregroundColor(.posTextPrimary)
-                    Text("Change").font(.system(size: 11)).foregroundColor(.posTextSecondary).padding(.top, 8)
-                    Text(CurrencyUtils.formatRp(change)).font(.system(size: 14, weight: .bold)).foregroundColor(.posAccent)
-                }.frame(width: 120)
-            }
-        }.padding(10).background(Color.posRowOdd).cornerRadius(8)
     }
 
     private var footer: some View {
@@ -617,15 +560,15 @@ private struct ConfirmLineRow: View {
     var body: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(line.skuName).font(.system(size: 13, weight: .semibold)).foregroundColor(.posTextPrimary)
+                Text(line.skuName).font(PosTypography.labelSemibold).foregroundColor(.posTextPrimary)
                 if !line.options.isEmpty {
-                    Text(line.options).font(.system(size: 11)).foregroundColor(.posAccent).lineLimit(1)
+                    Text(line.options).font(PosTypography.micro).foregroundColor(.posAccent).lineLimit(1)
                 }
-                Text(CurrencyUtils.formatRp(line.price)).font(.system(size: 11, weight: .medium)).foregroundColor(.posTextPrimary).opacity(0.85)
+                Text(CurrencyUtils.formatRp(line.price)).font(PosTypography.micro).foregroundColor(.posTextPrimary).opacity(0.85)
             }
             Spacer()
-            Text("x\(line.quantity)").font(.system(size: 12, weight: .bold)).foregroundColor(.white).padding(.horizontal, 8).padding(.vertical, 3).background(Color.posAccent).cornerRadius(4)
-            Text(CurrencyUtils.formatRp(line.lineTotal)).font(.system(size: 13, weight: .bold)).foregroundColor(.posTextPrimary).frame(width: 110, alignment: .trailing)
+            Text("x\(line.quantity)").font(PosTypography.captionBold).foregroundColor(.white).padding(.horizontal, 8).padding(.vertical, 3).background(Color.posAccent).cornerRadius(4)
+            Text(CurrencyUtils.formatRp(line.lineTotal)).font(PosTypography.labelBold).foregroundColor(.posTextPrimary).frame(width: 110, alignment: .trailing)
         }.padding(.horizontal, 16).padding(.vertical, 5)
     }
 }

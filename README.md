@@ -91,10 +91,10 @@ Run from this directory:
 ```bash
 xcodebuild -project ipad-order.xcodeproj -scheme ipad-order \
   -configuration Debug -sdk iphonesimulator \
-  -destination 'generic/platform=iPad Simulator' build
+  -destination 'generic/platform=iOS Simulator' build
 
-xcodebuild test -project ipad-order.xcodeproj -scheme ipad-order \
-  -destination 'platform=iPad Simulator,name=<installed simulator>'
+xcodebuild test -project ipad-order.xcodeproj -scheme ipad-orderTests \
+  -destination 'platform=iOS Simulator,name=<installed iPad simulator>'
 ```
 
 The separate `ipad-orderTests` and `ipad-orderUITests` schemes can also be selected in Xcode. Build and archive use the `Release` configuration.

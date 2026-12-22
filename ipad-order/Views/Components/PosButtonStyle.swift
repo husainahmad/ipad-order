@@ -5,7 +5,7 @@ struct PosButtonStyle: ButtonStyle {
     var outlineColor: Color = .posGrayButton
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 15, weight: .semibold))
+            .font(PosTypography.cardTitle)
             .foregroundColor(filled ? .white : .posTextPrimary)
             .frame(maxWidth: .infinity, minHeight: 48)
             .background(filled ? AnyShapeStyle(Color.posAccentGradient) : AnyShapeStyle(Color.posSurfaceContainerHigh))

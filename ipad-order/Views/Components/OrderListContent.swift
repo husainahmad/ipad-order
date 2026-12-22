@@ -75,7 +75,7 @@ struct OrderListContent: View {
                     Text("Loading more orders")
                 }
             }
-            .font(.system(size: 12, weight: .medium))
+            .font(PosTypography.captionMedium)
             .foregroundColor(.posTextSecondary)
             .frame(maxWidth: .infinity)
             .frame(height: 56)
@@ -113,7 +113,7 @@ struct OrderListContent: View {
     private func errorState(error: String) -> some View {
         VStack(spacing: 12) {
             Image(systemName: "wifi.exclamationmark").font(.system(size: 32)).foregroundColor(.posStatusVoid)
-            Text(error).font(.system(size: 14)).foregroundColor(.posTextSecondary).multilineTextAlignment(.center).padding(.horizontal, 24)
+            Text(error).font(PosTypography.body).foregroundColor(.posTextSecondary).multilineTextAlignment(.center).padding(.horizontal, 24)
             Button("Retry") { onRetry() }
                 .buttonStyle(PosButtonStyle(filled: true))
                 .frame(width: 160)
@@ -129,12 +129,12 @@ struct OrderListContent: View {
                     .font(.system(size: 28)).foregroundColor(.posAccent)
             }
             Text(LocalizedStringKey(searchText.isEmpty && filterActive ? "No orders yet" : "No matching orders"))
-                .font(.system(size: 16, weight: .bold)).foregroundColor(.posTextPrimary)
+                .font(PosTypography.subTitle).foregroundColor(.posTextPrimary)
             Text(LocalizedStringKey(searchText.isEmpty && filterActive ? "Orders for today will appear here" : "Try a different search or filter"))
-                .font(.system(size: 13)).foregroundColor(.posTextSecondary)
+                .font(PosTypography.label).foregroundColor(.posTextSecondary)
             if filterActive {
                 Button("Clear filters") { onClearFilters() }
-                    .font(.system(size: 13, weight: .semibold)).foregroundColor(.posPrimary)
+                    .font(PosTypography.labelSemibold).foregroundColor(.posPrimary)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

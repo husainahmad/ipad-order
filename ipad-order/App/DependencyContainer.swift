@@ -89,7 +89,8 @@ final class DependencyContainer {
         TableOrderViewModel(tableId: tableId,
                             tableRepository: tableRepository,
                             orderRepository: orderRepository,
-                            menuRepository: menuRepository)
+                            menuRepository: menuRepository,
+                            recommendationRepository: recommendationRepository)
     }
 
     @MainActor

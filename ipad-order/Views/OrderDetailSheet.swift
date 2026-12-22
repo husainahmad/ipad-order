@@ -26,11 +26,11 @@ struct OrderDetailSheet: View {
                         .font(.system(size: 18))
                         .foregroundColor(.posPrimary)
                     Text("Order Detail")
-                        .font(.system(size: 20, weight: .bold))
+                        .font(PosTypography.screenTitle)
                         .foregroundColor(.posTextPrimary)
                     Spacer()
                     Text(order.orderNoValue)
-                        .font(.system(size: 13, weight: .bold))
+                        .font(PosTypography.labelBold)
                         .foregroundColor(.posPrimary)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 5)
@@ -38,26 +38,29 @@ struct OrderDetailSheet: View {
                         .clipShape(Capsule())
                     Button { dismiss() } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 13, weight: .bold))
+                            .font(PosTypography.labelBold)
                             .foregroundColor(.posTextSecondary)
                             .frame(width: 30, height: 30)
                             .background(Color.posBgLight)
                             .clipShape(Circle())
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(Text(LocalizedStringKey("Close")))
                 }
 
                 if !order.customerNameValue.isEmpty {
                     HStack(spacing: 8) {
                         Image(systemName: "person.fill")
-                            .font(.system(size: 13))
+                            .font(PosTypography.label)
                             .foregroundColor(.posPrimary)
                         Text(order.customerNameValue)
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(PosTypography.cardTitle)
                             .foregroundColor(.posTextPrimary)
                         Spacer()
                         Text(order.storeServiceName)
-                            .font(.system(size: 12, weight: .bold))
+                            .font(PosTypography.captionBold)
                             .foregroundColor(.posPrimaryDark)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
@@ -74,10 +77,10 @@ struct OrderDetailSheet: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 10) {
                         Image(systemName: "printer")
-                            .font(.system(size: 13))
+                            .font(PosTypography.label)
                             .foregroundColor(.posPrimary)
                         Text(LocalizedStringKey(previewMode.rawValue))
-                            .font(.system(size: 14, weight: .bold))
+                            .font(PosTypography.bodyBold)
                             .foregroundColor(.posPrimary)
                         Spacer()
                         Picker("Preview", selection: $previewMode) {
@@ -110,7 +113,7 @@ struct OrderDetailSheet: View {
 
                 if let status = statusMessage {
                     Text(status)
-                        .font(.system(size: 13))
+                        .font(PosTypography.label)
                         .foregroundColor(.posTextSecondary)
                 }
 
@@ -202,12 +205,12 @@ struct OrderDetailSheet: View {
                     ForEach(Array(group.items.enumerated()), id: \.offset) { _, opt in
                         HStack(spacing: 6) {
                             Text("• \(opt.displayName)")
-                                .font(.system(size: 12, weight: .medium))
+                                .font(PosTypography.captionMedium)
                                 .foregroundColor(.posTextPrimary)
                             Spacer()
                             if opt.priceValue > 0 {
                                 Text("+\(CurrencyUtils.formatRp(opt.amountValue))")
-                                    .font(.system(size: 11, weight: .semibold))
+                                    .font(PosTypography.microBold)
                                     .foregroundColor(.posAccent)
                             }
                         }
@@ -239,12 +242,12 @@ struct OrderDetailSheet: View {
                     ForEach(Array(group.items.enumerated()), id: \.offset) { _, item in
                         HStack(spacing: 6) {
                             Text("• \(item.displayName)")
-                                .font(.system(size: 12, weight: .medium))
+                                .font(PosTypography.captionMedium)
                                 .foregroundColor(.posTextPrimary)
                             Spacer()
                             if item.extraChargeValue > 0 {
                                 Text("+\(CurrencyUtils.formatRp(item.extraChargeValue))")
-                                    .font(.system(size: 11, weight: .semibold))
+                                    .font(PosTypography.microBold)
                                     .foregroundColor(.posAccent)
                             }
                         }
@@ -267,7 +270,7 @@ struct OrderDetailSheet: View {
                 ForEach(Array(details.enumerated()), id: \.offset) { _, detail in
                     VStack(alignment: .leading, spacing: 0) {
                         Text(LocalizedStringKey(detail.productName ?? "Item"))
-                            .font(.system(size: 14, weight: .bold))
+                            .font(PosTypography.bodyBold)
                             .foregroundColor(.posPrimary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 12)
@@ -278,10 +281,10 @@ struct OrderDetailSheet: View {
                            !remark.isEmpty {
                             HStack(spacing: 6) {
                                 Image(systemName: "note.text")
-                                    .font(.system(size: 10))
+                                    .font(PosTypography.micro)
                                     .foregroundColor(.posTextSecondary)
                                 Text("Note: \(remark)")
-                                    .font(.system(size: 11, weight: .medium))
+                                    .font(PosTypography.micro)
                                     .foregroundColor(.posTextSecondary)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -292,18 +295,18 @@ struct OrderDetailSheet: View {
                         ForEach(Array((detail.orderDetailSkus ?? []).enumerated()), id: \.offset) { _, sku in
                             HStack(spacing: 8) {
                                 Text(sku.skuName ?? "")
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(PosTypography.labelSemibold)
                                     .foregroundColor(.posTextPrimary)
                                 Spacer()
                                 Text("x\(Int(sku.quantityValue))")
-                                    .font(.system(size: 12, weight: .bold))
+                                    .font(PosTypography.captionBold)
                                     .foregroundColor(.white)
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 3)
                                     .background(Color.posAccent)
                                     .clipShape(RoundedRectangle(cornerRadius: 4))
                                 Text(CurrencyUtils.formatRp(sku.amountValue))
-                                    .font(.system(size: 13, weight: .bold))
+                                    .font(PosTypography.labelBold)
                                     .foregroundColor(.posTextPrimary)
                                     .frame(minWidth: 90, alignment: .trailing)
                             }
@@ -338,7 +341,7 @@ struct OrderDetailSheet: View {
                 }
             } else {
                 Text("No items")
-                    .font(.system(size: 13))
+                    .font(PosTypography.label)
                     .foregroundColor(.posTextSecondary)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(20)
@@ -346,27 +349,27 @@ struct OrderDetailSheet: View {
 
             VStack(spacing: 4) {
                 HStack {
-                    Text("Sub Total").font(.system(size: 13)).foregroundColor(.posTextSecondary)
+                    Text("Sub Total").font(PosTypography.label).foregroundColor(.posTextSecondary)
                     Spacer()
-                    Text(CurrencyUtils.formatRp(order.subTotalValue)).font(.system(size: 13, weight: .semibold)).foregroundColor(.posTextPrimary)
+                    Text(CurrencyUtils.formatRp(order.subTotalValue)).font(PosTypography.labelSemibold).foregroundColor(.posTextPrimary)
                 }
                 if order.discountTotalValue > 0 {
                     HStack {
-                        Text("Discount").font(.system(size: 13)).foregroundColor(.posTextSecondary)
+                        Text("Discount").font(PosTypography.label).foregroundColor(.posTextSecondary)
                         Spacer()
-                        Text(CurrencyUtils.formatRp(order.discountTotalValue)).font(.system(size: 13, weight: .semibold)).foregroundColor(.posStatusVoid)
+                        Text(CurrencyUtils.formatRp(order.discountTotalValue)).font(PosTypography.labelSemibold).foregroundColor(.posStatusVoid)
                     }
                 }
                 Divider()
                 HStack {
-                    Text("Total").font(.system(size: 16, weight: .bold)).foregroundColor(.posPrimary)
+                    Text("Total").font(PosTypography.subTitle).foregroundColor(.posPrimary)
                     Spacer()
-                    Text(CurrencyUtils.formatRp(order.grandTotalValue)).font(.system(size: 16, weight: .bold)).foregroundColor(.posPrimary)
+                    Text(CurrencyUtils.formatRp(order.grandTotalValue)).font(PosTypography.subTitle).foregroundColor(.posPrimary)
                 }
                 if !order.remarkValue.isEmpty {
                     HStack(alignment: .top, spacing: 6) {
-                        Image(systemName: "note.text").font(.system(size: 11)).foregroundColor(.posTextSecondary)
-                        Text(order.remarkValue).font(.system(size: 12)).foregroundColor(.posTextSecondary)
+                        Image(systemName: "note.text").font(PosTypography.micro).foregroundColor(.posTextSecondary)
+                        Text(order.remarkValue).font(PosTypography.caption).foregroundColor(.posTextSecondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .padding(.top, 4)

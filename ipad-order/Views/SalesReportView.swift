@@ -35,7 +35,7 @@ struct SalesReportView: View {
             totalFooter
             if let error = viewModel.error, !error.isEmpty {
                 Text(error)
-                    .font(.system(size: 14))
+                    .font(PosTypography.body)
                     .foregroundColor(.posStatusVoid)
                     .padding(8)
             }
@@ -53,7 +53,7 @@ struct SalesReportView: View {
                     .font(.system(size: 16))
                     .foregroundColor(.white.opacity(0.9))
                 Text("Sales Report")
-                    .font(.system(size: 20, weight: .bold))
+                    .font(PosTypography.screenTitle)
                     .foregroundColor(.white)
             }
             Spacer()
@@ -61,7 +61,7 @@ struct SalesReportView: View {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(PosTypography.cardTitleBold)
                     .foregroundColor(.white)
                     .frame(width: 36, height: 36)
                     .background(Color.white.opacity(0.15))
@@ -81,7 +81,7 @@ struct SalesReportView: View {
                     .foregroundColor(.posPrimary)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("START")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(PosTypography.microBold)
                         .foregroundColor(.posTextSecondary)
                     DatePicker("", selection: $startDateValue, displayedComponents: .date)
                         .labelsHidden()
@@ -99,7 +99,7 @@ struct SalesReportView: View {
                     .foregroundColor(.posPrimary)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("END")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(PosTypography.microBold)
                         .foregroundColor(.posTextSecondary)
                     DatePicker("", selection: $endDateValue, displayedComponents: .date)
                         .labelsHidden()
@@ -121,7 +121,7 @@ struct SalesReportView: View {
                     Image(systemName: "magnifyingglass")
                     Text("Load Report")
                 }
-                .font(.system(size: 14, weight: .semibold))
+                .font(PosTypography.bodySemibold)
             }
             .buttonStyle(PosButtonStyle(filled: true))
             .frame(width: 180)
@@ -155,7 +155,7 @@ struct SalesReportView: View {
 
     private func colHeader(_ title: String, _ width: CGFloat) -> some View {
         Text(LocalizedStringKey(title))
-            .font(.system(size: 13, weight: .bold))
+            .font(PosTypography.labelBold)
             .foregroundColor(.posTextPrimary)
             .frame(width: width, alignment: .leading)
     }
@@ -181,23 +181,23 @@ struct SalesReportView: View {
         let totals = viewModel.totals
         return HStack(spacing: 20) {
             Text("TOTAL")
-                .font(.system(size: 15, weight: .bold))
+                .font(PosTypography.cardTitleBold)
                 .foregroundColor(.white)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
                 .background(Color.posAccent)
                 .clipShape(Capsule())
             Text(L10n.t("QTY: %lld", totals.qty))
-                .font(.system(size: 14, weight: .semibold))
+                .font(PosTypography.bodySemibold)
                 .foregroundColor(.posTextPrimary)
             Text("Gross: \(CurrencyUtils.formatRp(totals.gross))")
-                .font(.system(size: 14, weight: .semibold))
+                .font(PosTypography.bodySemibold)
                 .foregroundColor(.posTextPrimary)
             Text("Discount: \(CurrencyUtils.formatRp(totals.discount))")
-                .font(.system(size: 14, weight: .semibold))
+                .font(PosTypography.bodySemibold)
                 .foregroundColor(.posStatusVoid)
             Text("Net: \(CurrencyUtils.formatRp(totals.net))")
-                .font(.system(size: 15, weight: .bold))
+                .font(PosTypography.cardTitleBold)
                 .foregroundColor(.posPrimary)
             Spacer()
         }
@@ -222,7 +222,7 @@ private struct SalesReportRowView: View {
             cell(CurrencyUtils.formatRp(row.netSalesValue), width: 130)
             Spacer()
         }
-        .font(.system(size: 13))
+        .font(PosTypography.label)
         .foregroundColor(.posTextPrimary)
         .padding(.horizontal, 4)
         .frame(height: 40)

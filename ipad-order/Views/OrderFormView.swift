@@ -12,14 +12,16 @@ struct OrderFormView: View {
     @State private var showSummary = false
     @State private var showCustomerPicker = false
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 4)
-
     var body: some View {
         ZStack {
-            HStack(spacing: 0) {
-                categoryColumn
-                productColumn
-                cartColumn
+            GeometryReader { proxy in
+                let cartWidth = min(320, max(260, proxy.size.width * 0.34))
+                HStack(spacing: 0) {
+                    PosCatalogView(model: catalogModel)
+                    cartColumn
+                        .frame(width: cartWidth)
+                }
+                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
             }
 
             if let product = selectedProduct {
@@ -94,105 +96,38 @@ struct OrderFormView: View {
         }
     }
 
-    // MARK: - Category column (12%)
-
-    private var categoryColumn: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: "square.grid.2x2.fill").font(.system(size: 15)).foregroundColor(.posPrimary)
-                Text("Category").font(.system(size: 16, weight: .bold)).foregroundColor(.posTextPrimary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 4)
-
-            ScrollView {
-                VStack(spacing: 8) {
-                    ForEach(tab.categories) { category in
-                        Button {
+    private var catalogModel: PosCatalogModel {
+        PosCatalogModel(categories: tab.categories,
+                        selectedCategoryId: tab.selectedCategoryId,
+                        products: tab.products,
+                        selectedCategoryName: selectedCategoryName,
+                        loadingCategories: tab.loadingCategories,
+                        loadingProducts: tab.loadingProducts,
+                        loadingMore: tab.loadingMoreProducts,
+                        error: tab.error,
+                        bestSellerIds: formVM.bestSellerIds,
+                        onSelectCategory: { category in
                             Task { await formVM.selectCategory(category, for: tab) }
-                        } label: {
-                            HStack(spacing: 10) {
-                                Text(category.name ?? "")
-                                    .font(.system(size: 15, weight: .semibold))
-                                    .foregroundColor(tab.selectedCategoryId == category.id ? .white : .posTextPrimary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                if tab.selectedCategoryId == category.id {
-                                    Image(systemName: "checkmark.circle.fill").font(.system(size: 14)).foregroundColor(.white)
+                        },
+                        onSelectProduct: { product in
+                            Task {
+                                if await formVM.handleProductTap(product, in: tab) {
+                                    selectedProduct = product
                                 }
                             }
-                            .padding(.vertical, 13).padding(.horizontal, 14)
-                            .background(tab.selectedCategoryId == category.id ? AnyShapeStyle(Color.posPrimaryGradient) : AnyShapeStyle(Color.posSurfaceContainerHigh))
-                            .overlay(RoundedRectangle(cornerRadius: PosShape.cornerMedium).stroke(tab.selectedCategoryId == category.id ? Color.clear : Color.posOutlineVariant, lineWidth: 1))
-                            .clipShape(RoundedRectangle(cornerRadius: PosShape.cornerMedium))
-                            .shadow(color: tab.selectedCategoryId == category.id ? Color.posPrimary.opacity(0.28) : Color.clear, radius: 6, x: 0, y: 2)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(4)
-            }
-        }
-        .padding(12)
-        .background(Color.posBgLight)
-        .frame(width: 180)
-    }
-
-    // MARK: - Product column (53%)
-
-    private var productColumn: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                RoundedRectangle(cornerRadius: 2).fill(Color.posAccent).frame(width: 4, height: 20)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(LocalizedStringKey(selectedCategoryName)).font(.system(size: 17, weight: .bold)).foregroundColor(.posTextPrimary)
-                    Text(L10n.t("%lld items", tab.products.count)).font(.system(size: 12)).foregroundColor(.posTextSecondary)
-                }
-                Spacer()
-                Image(systemName: "cup.and.saucer.fill").font(.system(size: 15)).foregroundColor(.posAccent)
-            }
-            .padding(.horizontal, 14).padding(.vertical, 12)
-            .background(Color.posSurfaceContainer)
-            .overlay(Rectangle().fill(Color.posDivider).frame(height: 1), alignment: .bottom)
-
-            if tab.loadingProducts {
-                ScrollView {
-                    LazyVGrid(columns: columns, spacing: 10) {
-                        ForEach(0..<8, id: \.self) { _ in SkeletonProductCard() }
-                    }.padding(10)
-                }.redacted(reason: .placeholder)
-            } else if let error = tab.error, !error.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 28)).foregroundColor(.posStatusVoid)
-                    Text(error).font(.system(size: 14)).foregroundColor(.posStatusVoid).multilineTextAlignment(.center)
-                }.padding().frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ScrollView {
-                    LazyVGrid(columns: columns, spacing: 10) {
-                        ForEach(tab.products) { product in
-                            ProductCard(product: product,
-                                        isBestSeller: formVM.bestSellerIds.contains(product.id)) {
-                                Task {
-                                    if await formVM.handleProductTap(product, in: tab) {
-                                        selectedProduct = product
-                                    }
-                                }
+                        },
+                        onLoadMore: {
+                            Task { await formVM.loadMoreProducts(for: tab) }
+                        },
+                        onRetry: {
+                            tab.error = nil
+                            if let id = tab.selectedCategoryId,
+                               let category = tab.categories.first(where: { $0.id == id }) {
+                                Task { await formVM.selectCategory(category, for: tab) }
+                            } else {
+                                Task { await formVM.loadCategories(for: tab) }
                             }
-                                .onAppear {
-                                    // Bottom sentinel: the last few cards trigger the next page.
-                                    if product.id == tab.products.suffix(6).first?.id {
-                                        Task { await formVM.loadMoreProducts(for: tab) }
-                                    }
-                                }
-                        }
-                    }.padding(10)
-                    if tab.loadingMoreProducts {
-                        ProgressView().padding(.bottom, 12)
-                    }
-                }
-            }
-        }
-        .background(Color.posBgLight)
-        .frame(maxWidth: .infinity)
+                        })
     }
 
     private var selectedCategoryName: String {
@@ -211,72 +146,45 @@ struct OrderFormView: View {
 
     private var cartColumn: some View {
         VStack(spacing: 0) {
-            Button {
-                guard !tab.items.isEmpty else { toastManager.show(L10n.t("Cart is empty"), style: .info); return }
+            PosCartHeader(title: "Order Summary",
+                          itemCount: totalItemCount,
+                          showsChevron: true) {
+                guard !tab.items.isEmpty else {
+                    toastManager.show(L10n.t("Cart is empty"), style: .info)
+                    return
+                }
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 showSummary = true
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "cart.fill").font(.system(size: 15))
-                    Text("Order Summary").font(.system(size: 16, weight: .bold))
-                    Spacer()
-                    if !tab.items.isEmpty {
-                        Text("\(totalItemCount)")
-                            .font(.system(size: 13, weight: .bold)).foregroundColor(.posPrimaryDark)
-                            .frame(width: 26, height: 26).background(Color.white.opacity(0.25)).clipShape(Circle())
-                            .animation(.spring(response: 0.35, dampingFraction: 0.65), value: totalItemCount).transition(.scale.combined(with: .opacity))
-                    }
-                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundColor(.white.opacity(0.85))
-                }
-                .foregroundColor(.white).padding(.horizontal, 16).frame(height: 52)
-                .background(Color.posPrimaryGradient).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(LocalizedStringKey("Order Summary, tap to view full list")))
-            .accessibilityHint(tab.items.isEmpty
-                ? Text(LocalizedStringKey("Cart is empty"))
-                : Text(L10n.t("Shows %lld items", totalItemCount)))
 
             serviceTypeSelector
 
             if tab.items.isEmpty {
-                VStack(spacing: 14) {
-                    ZStack {
-                        Circle().fill(Color.posAccentSoft).frame(width: 72, height: 72)
-                        Image(systemName: "cart.badge.plus").font(.system(size: 28)).foregroundColor(.posAccent)
-                    }
-                    Text("Cart is empty").font(.system(size: 15, weight: .semibold)).foregroundColor(.posTextPrimary)
-                    Text("Tap a product to start ordering").font(.system(size: 13)).foregroundColor(.posTextSecondary)
-                    Text("Your selected items will appear here").font(.system(size: 11)).foregroundColor(.posTextSecondary.opacity(0.8)).padding(.top, 4)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                PosCartEmptyState(title: "Cart is empty",
+                                  message: "Tap a product to start ordering")
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
             } else {
                 ScrollView {
-                    VStack(spacing: 10) {
-                        ForEach(groupedItems, id: \.productId) { group in
-                            VStack(spacing: 0) {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "circle.fill").font(.system(size: 6)).foregroundColor(.posAccent)
-                                    Text(group.productName).font(.system(size: 14, weight: .bold)).foregroundColor(.posTextPrimary)
-                                    Spacer()
-                                    Text(L10n.t("%lld items", group.items.reduce(0){$0+$1.quantity})).font(.system(size: 11, weight: .medium)).foregroundColor(.posTextSecondary)
-                                }
-                                .padding(.horizontal, 12).padding(.vertical, 8).background(Color.posAccentSoft)
-
-                                ForEach(group.items) { item in
-                                    CartRow(item: item,
-                                            onDecrement: { withAnimation(.spring(response: 0.28, dampingFraction: 0.65)) { formVM.decrement(lineKey: item.lineKey) }; UIImpactFeedbackGenerator(style: .light).impactOccurred() },
-                                            onIncrement: { withAnimation(.spring(response: 0.28, dampingFraction: 0.65)) { formVM.increment(lineKey: item.lineKey) }; UIImpactFeedbackGenerator(style: .light).impactOccurred() },
-                                            onDelete: { withAnimation(.spring(response: 0.32, dampingFraction: 0.7)) { formVM.removeItem(lineKey: item.lineKey) }; UIImpactFeedbackGenerator(style: .medium).impactOccurred() })
-                                }
-                            }
-                            .background(Color.posRowEven)
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.posDivider, lineWidth: 1))
-                            .shadow(color: Color.black.opacity(0.08), radius: 4, x: 0, y: 2)
-                        }
-                    }
+                    PosCartLines(items: tab.items,
+                                 grouped: true,
+                                 onIncrement: { item in
+                                     withAnimation(.spring(response: 0.28, dampingFraction: 0.65)) {
+                                         formVM.increment(lineKey: item.lineKey)
+                                     }
+                                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                 },
+                                 onDecrement: { item in
+                                     withAnimation(.spring(response: 0.28, dampingFraction: 0.65)) {
+                                         formVM.decrement(lineKey: item.lineKey)
+                                     }
+                                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                 },
+                                 onDelete: { item in
+                                     withAnimation(.spring(response: 0.32, dampingFraction: 0.7)) {
+                                         formVM.removeItem(lineKey: item.lineKey)
+                                     }
+                                     UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                 })
                     .padding(10)
                     .animation(.spring(response: 0.35, dampingFraction: 0.8), value: groupedItems.count)
                 }
@@ -287,7 +195,6 @@ struct OrderFormView: View {
             totalsPanel
         }
         .background(Color.posBgLight)
-        .frame(width: 320)
     }
 
     // MARK: - Upsell suggestions
@@ -298,10 +205,10 @@ struct OrderFormView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 6) {
                         Image(systemName: "sparkles")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(PosTypography.microBold)
                             .foregroundColor(.posAccent)
                         Text("Suggested for this order")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(PosTypography.microBold)
                             .foregroundColor(.posTextSecondary)
                         Spacer()
                     }
@@ -314,7 +221,7 @@ struct OrderFormView: View {
                                 ZStack {
                                     Color.posSurfaceVariant
                                     Image(systemName: "cup.and.saucer")
-                                        .font(.system(size: 14))
+                                        .font(PosTypography.body)
                                         .foregroundColor(.posAccent.opacity(0.5))
                                 }
                             }
@@ -325,24 +232,24 @@ struct OrderFormView: View {
 
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(suggestion.name)
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .font(PosTypography.captionSemibold)
                                     .foregroundColor(.posTextPrimary)
                                     .lineLimit(1)
                                 Text(suggestion.displayCopy)
-                                    .font(.system(size: 10))
+                                    .font(PosTypography.micro)
                                     .foregroundColor(.posTextSecondary)
                                     .lineLimit(1)
                             }
                             Spacer(minLength: 4)
                             Text(CurrencyUtils.formatRp(suggestion.price))
-                                .font(.system(size: 11, weight: .bold))
+                                .font(PosTypography.microBold)
                                 .foregroundColor(.posAccent)
                             Button {
                                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                                 formVM.addSuggestion(suggestion, to: tab)
                             } label: {
                                 Image(systemName: "plus")
-                                    .font(.system(size: 11, weight: .bold))
+                                    .font(PosTypography.microBold)
                                     .foregroundColor(.white)
                                     .frame(width: 26, height: 26)
                                     .background(Color.posAccent)
@@ -386,24 +293,24 @@ struct OrderFormView: View {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
             } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: "doc.text.fill").font(.system(size: 12)).foregroundColor(.posPrimary)
-                    Text("Order Details").font(.system(size: 13, weight: .bold)).foregroundColor(.posTextPrimary)
+                    Image(systemName: "doc.text.fill").font(PosTypography.caption).foregroundColor(.posPrimary)
+                    Text("Order Details").font(PosTypography.labelBold).foregroundColor(.posTextPrimary)
                     Spacer()
                     if !showOrderDetails {
                         HStack(spacing: 6) {
-                            if !tab.customer.isEmpty { Text(tab.customer).font(.system(size: 11, weight: .semibold)).foregroundColor(.posTextPrimary).lineLimit(1) }
+                            if !tab.customer.isEmpty { Text(tab.customer).font(PosTypography.microBold).foregroundColor(.posTextPrimary).lineLimit(1) }
                             if !tab.remark.isEmpty {
-                                if !tab.customer.isEmpty { Text("•").font(.system(size: 11)).foregroundColor(.posTextSecondary) }
-                                Text(tab.remark).font(.system(size: 11)).foregroundColor(.posTextSecondary).lineLimit(1)
+                                if !tab.customer.isEmpty { Text("•").font(PosTypography.micro).foregroundColor(.posTextSecondary) }
+                                Text(tab.remark).font(PosTypography.micro).foregroundColor(.posTextSecondary).lineLimit(1)
                             }
                             if discountValue > 0 {
-                                if !tab.customer.isEmpty || !tab.remark.isEmpty { Text("•").font(.system(size: 11)).foregroundColor(.posTextSecondary) }
-                                Text(CurrencyUtils.formatRp(discountValue)).font(.system(size: 11, weight: .bold)).foregroundColor(.posStatusVoid).lineLimit(1)
+                                if !tab.customer.isEmpty || !tab.remark.isEmpty { Text("•").font(PosTypography.micro).foregroundColor(.posTextSecondary) }
+                                Text(CurrencyUtils.formatRp(discountValue)).font(PosTypography.microBold).foregroundColor(.posStatusVoid).lineLimit(1)
                             }
-                            if tab.customer.isEmpty && tab.remark.isEmpty && discountValue == 0 { Text("Tap to add").font(.system(size: 11)).foregroundColor(.posTextSecondary) }
+                            if tab.customer.isEmpty && tab.remark.isEmpty && discountValue == 0 { Text("Tap to add").font(PosTypography.micro).foregroundColor(.posTextSecondary) }
                         }
                     }
-                    Image(systemName: showOrderDetails ? "chevron.up" : "chevron.down").font(.system(size: 12, weight: .semibold)).foregroundColor(.posTextSecondary)
+                    Image(systemName: showOrderDetails ? "chevron.up" : "chevron.down").font(PosTypography.captionSemibold).foregroundColor(.posTextSecondary)
                 }
                 .padding(.horizontal, 12).frame(height: 44).contentShape(Rectangle())
             }
@@ -423,21 +330,21 @@ struct OrderFormView: View {
                     } label: {
                         HStack(spacing: 8) {
                             Image(systemName: tab.customerRecord == nil ? "person.badge.plus" : "person.fill.checkmark")
-                                .font(.system(size: 13))
+                                .font(PosTypography.label)
                                 .foregroundColor(tab.customerRecord == nil ? .posTextSecondary : .posAccent)
                             VStack(alignment: .leading, spacing: 1) {
                                 if let record = tab.customerRecord {
                                     Text(record.displayName)
-                                        .font(.system(size: 13, weight: .semibold))
+                                        .font(PosTypography.labelSemibold)
                                         .foregroundColor(.posTextPrimary)
                                         .lineLimit(1)
                                     Text(LocalizedStringKey(record.phoneValue.isEmpty ? "Registered customer" : record.phoneValue))
-                                        .font(.system(size: 11))
+                                        .font(PosTypography.micro)
                                         .foregroundColor(.posTextSecondary)
                                         .lineLimit(1)
                                 } else {
                                     Text("Search or register customer")
-                                        .font(.system(size: 13))
+                                        .font(PosTypography.label)
                                         .foregroundColor(.posTextSecondary)
                                 }
                             }
@@ -447,14 +354,14 @@ struct OrderFormView: View {
                                     formVM.clearCustomer()
                                 } label: {
                                     Image(systemName: "xmark.circle.fill")
-                                        .font(.system(size: 14))
+                                        .font(PosTypography.body)
                                         .foregroundColor(.posTextSecondary)
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel(Text(LocalizedStringKey("Remove customer")))
                             }
                             Text("Walk-in")
-                                .font(.system(size: 10, weight: .bold))
+                                .font(PosTypography.microBold)
                                 .foregroundColor(.posTextSecondary)
                                 .opacity(tab.customerRecord == nil ? 1 : 0)
                         }
@@ -470,25 +377,25 @@ struct OrderFormView: View {
                     .accessibilityHint(Text(LocalizedStringKey("Search an existing customer by phone or register a new one")))
 
                     HStack(spacing: 8) {
-                        Image(systemName: "note.text").font(.system(size: 13)).foregroundColor(.posTextSecondary)
+                        Image(systemName: "note.text").font(PosTypography.label).foregroundColor(.posTextSecondary)
                         TextField("Add note e.g. less sugar, no ice", text: $tab.remark)
-                            .font(.system(size: 13)).foregroundColor(.posTextPrimary).tint(.posAccent)
-                        if !tab.remark.isEmpty { Button { tab.remark = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 14)).foregroundColor(.posTextSecondary) }.buttonStyle(.plain) }
+                            .font(PosTypography.label).foregroundColor(.posTextPrimary).tint(.posAccent)
+                        if !tab.remark.isEmpty { Button { tab.remark = "" } label: { Image(systemName: "xmark.circle.fill").font(PosTypography.body).foregroundColor(.posTextSecondary) }.buttonStyle(.plain) }
                     }
                     .padding(.horizontal, 12).frame(height: 44).background(Color.posRowEven)
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.posOutlineVariant, lineWidth: 1)).clipShape(RoundedRectangle(cornerRadius: 10))
 
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 4) {
-                            Image(systemName: "tag.fill").font(.system(size: 11)).foregroundColor(.posAccent)
-                            Text("Discount").font(.system(size: 12, weight: .semibold)).foregroundColor(.posTextSecondary)
+                            Image(systemName: "tag.fill").font(PosTypography.micro).foregroundColor(.posAccent)
+                            Text("Discount").font(PosTypography.captionSemibold).foregroundColor(.posTextSecondary)
                             Spacer()
-                            Text(LocalizedStringKey(discountValue > 0 ? CurrencyUtils.formatRp(discountValue) : "No discount")).font(.system(size: 12, weight: .bold)).foregroundColor(discountValue > 0 ? .posStatusVoid : .posTextSecondary)
+                            Text(LocalizedStringKey(discountValue > 0 ? CurrencyUtils.formatRp(discountValue) : "No discount")).font(PosTypography.captionBold).foregroundColor(discountValue > 0 ? .posStatusVoid : .posTextSecondary)
                         }
                         HStack(spacing: 8) {
-                            Text("Rp.").font(.system(size: 13, weight: .semibold)).foregroundColor(.posTextSecondary)
-                            TextField("0", text: discountBinding).font(.system(size: 13, weight: .medium)).foregroundColor(.posTextPrimary).tint(.posAccent).keyboardType(.numberPad)
-                            if discountValue > 0 { Button { tab.discount = "0" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 13)).foregroundColor(.posTextSecondary) }.buttonStyle(.plain) }
+                            Text("Rp.").font(PosTypography.labelSemibold).foregroundColor(.posTextSecondary)
+                            TextField("0", text: discountBinding).font(PosTypography.labelMedium).foregroundColor(.posTextPrimary).tint(.posAccent).keyboardType(.numberPad)
+                            if discountValue > 0 { Button { tab.discount = "0" } label: { Image(systemName: "xmark.circle.fill").font(PosTypography.label).foregroundColor(.posTextSecondary) }.buttonStyle(.plain) }
                         }
                         .padding(.horizontal, 12).frame(height: 44).background(Color.posRowEven)
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.posOutlineVariant, lineWidth: 1)).clipShape(RoundedRectangle(cornerRadius: 10))
@@ -509,21 +416,21 @@ struct OrderFormView: View {
     private var totalsPanel: some View {
         VStack(spacing: 10) {
             HStack {
-                Text("Sub Total").font(.system(size: 14)).foregroundColor(.posTextSecondary)
+                Text("Sub Total").font(PosTypography.body).foregroundColor(.posTextSecondary)
                 Spacer()
-                Text(CurrencyUtils.formatRp(tab.subtotal)).font(.system(size: 14, weight: .semibold)).foregroundColor(.posTextPrimary)
+                Text(CurrencyUtils.formatRp(tab.subtotal)).font(PosTypography.bodySemibold).foregroundColor(.posTextPrimary)
             }
             if discountValue > 0 {
                 HStack {
-                    Text("Discount").font(.system(size: 14)).foregroundColor(.posTextSecondary)
+                    Text("Discount").font(PosTypography.body).foregroundColor(.posTextSecondary)
                     Spacer()
-                    Text(CurrencyUtils.formatRp(discountValue)).font(.system(size: 14, weight: .semibold)).foregroundColor(.posStatusVoid)
+                    Text(CurrencyUtils.formatRp(discountValue)).font(PosTypography.bodySemibold).foregroundColor(.posStatusVoid)
                 }
             }
             HStack {
-                Text("Total").font(.system(size: 20, weight: .bold)).foregroundColor(.posPrimary)
+                Text("Total").font(PosTypography.screenTitle).foregroundColor(.posPrimary)
                 Spacer()
-                Text(CurrencyUtils.formatRp(max(0, tab.subtotal - discountValue))).font(.system(size: 20, weight: .bold)).foregroundColor(.posPrimary)
+                Text(CurrencyUtils.formatRp(max(0, tab.subtotal - discountValue))).font(PosTypography.screenTitle).foregroundColor(.posPrimary)
             }
             HStack(spacing: 8) {
                 Button("Confirm") {
@@ -560,13 +467,13 @@ struct OrderFormView: View {
 
     private var serviceTypeSelector: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Order Type").font(.system(size: 13, weight: .bold)).foregroundColor(.posTextSecondary)
+            Text("Order Type").font(PosTypography.labelBold).foregroundColor(.posTextSecondary)
             HStack(spacing: 8) {
                 serviceTypeCard(title: "DINE IN", icon: "fork.knife", id: 1)
                 serviceTypeCard(title: "TAKE AWAY", icon: "takeoutbag.and.cup.and.straw", id: 3)
             }
         }
-        .padding(12).background(Color.white)
+        .padding(12).background(Color.posSurface)
         .overlay(Rectangle().fill(Color.posDivider).frame(height: 1), alignment: .bottom)
     }
 
@@ -574,10 +481,10 @@ struct OrderFormView: View {
         let selected = tab.storeServiceTypesId == id
         return Button { formVM.setStoreServiceType(id) } label: {
             HStack(spacing: 8) {
-                Image(systemName: icon).font(.system(size: 15)).foregroundColor(selected ? .posAccent : .posGrayButton)
+                Image(systemName: icon).font(PosTypography.cardTitle).foregroundColor(selected ? .posAccent : .posGrayButton)
                 Text(LocalizedStringKey(title)).font(.system(size: 14, weight: selected ? .bold : .regular)).foregroundColor(selected ? .posTextPrimary : .posTextSecondary)
                 Spacer()
-                if selected { Image(systemName: "checkmark.circle.fill").font(.system(size: 15)).foregroundColor(.posAccent) }
+                if selected { Image(systemName: "checkmark.circle.fill").font(PosTypography.cardTitle).foregroundColor(.posAccent) }
             }
             .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 44)
             .background(selected ? Color.posAccentSoft : Color.posBgLight)

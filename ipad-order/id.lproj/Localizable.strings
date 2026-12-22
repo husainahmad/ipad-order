@@ -229,6 +229,9 @@
 "Connecting to %@..." = "Menghubungkan ke %@...";
 "Connected to %@" = "Terhubung ke %@";
 "Connecting... (make sure printer is on)" = "Menghubungkan... (pastikan printer menyala)";
+"Disconnected" = "Terputus";
+"Show printers only" = "Tampilkan printer saja";
+"Show all Bluetooth devices (%d)" = "Tampilkan semua perangkat Bluetooth (%d)";
 "Printing Unicode test..." = "Mencetak uji Unicode...";
 "Unicode test sent (58mm raster for JP/CN/KR/AR)" = "Uji Unicode terkirim (raster 58mm untuk JP/CN/KR/AR)";
 
@@ -411,3 +414,14 @@
 "Host (e.g. 103.150.197.7)" = "Host (mis. 103.150.197.7)";
 "Port (default 8080)" = "Port (bawaan 8080)";
 "Enter a valid port (1-65535)" = "Masukkan port yang valid (1-65535)";
+
+/* Shared POS components */
+"Quick Order" = "Pesanan Cepat";
+"No products found" = "Produk tidak ditemukan";
+"Choose another category" = "Pilih kategori lain";
+"Try a different search" = "Coba kata kunci lain";
+"Drag a table to move · drag corner to resize" = "Geser meja untuk memindahkan · geser sudut untuk mengubah ukuran";
+"Total : %@" = "Total : %@";
+"Resize table" = "Ubah ukuran meja";
+"Dismiss" = "Tutup";
+"Loading..." = "Memuat...";

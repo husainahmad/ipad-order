@@ -231,6 +231,9 @@
 "Connecting to %@..." = "Connecting to %@...";
 "Connected to %@" = "Connected to %@";
 "Connecting... (make sure printer is on)" = "Connecting... (make sure printer is on)";
+"Disconnected" = "Disconnected";
+"Show printers only" = "Show printers only";
+"Show all Bluetooth devices (%d)" = "Show all Bluetooth devices (%d)";
 "Printing Unicode test..." = "Printing Unicode test...";
 "Unicode test sent (58mm raster for JP/CN/KR/AR)" = "Unicode test sent (58mm raster for JP/CN/KR/AR)";
 
@@ -408,3 +411,13 @@
 "Host (e.g. 103.150.197.7)" = "Host (e.g. 103.150.197.7)";
 "Port (default 8080)" = "Port (default 8080)";
 "Enter a valid port (1-65535)" = "Enter a valid port (1-65535)";
+
+/* Shared POS components */
+"No products found" = "No products found";
+"Choose another category" = "Choose another category";
+"Try a different search" = "Try a different search";
+"Drag a table to move · drag corner to resize" = "Drag a table to move · drag corner to resize";
+"Total : %@" = "Total : %@";
+"Resize table" = "Resize table";
+"Dismiss" = "Dismiss";
+"Loading..." = "Loading...";

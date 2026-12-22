@@ -12,7 +12,6 @@ struct OrdersView: View {
     @State private var selectedOrder: Order?
     @State private var showSalesReport = false
     @State private var showDailyReport = false
-    @State private var showSettings = false
     @State private var showSettlement = false
 
     @State private var searchText = ""
@@ -112,7 +111,6 @@ struct OrdersView: View {
         .sheet(isPresented: $showDailyReport) {
             DailyReportView(reportRepository: dependencies.reportRepository)
         }
-        .sheet(isPresented: $showSettings) { SettingsView(container: dependencies) }
         .sheet(isPresented: $showSettlement) {
             if let s = ordersVM.settlement { SettlementSheet(settlement: s) }
         }
@@ -127,29 +125,29 @@ struct OrdersView: View {
             HStack(spacing: 10) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 10)
-                        .fill(Color.white.opacity(0.15))
+                        .fill(Color.posBgLight)
                         .frame(width: 36, height: 36)
                     Image(systemName: "list.bullet.rectangle.fill")
                         .font(.system(size: 16))
-                        .foregroundColor(.white)
+                        .foregroundColor(.posPrimary)
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Orders")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(.white)
+                        .font(PosTypography.sectionTitle)
+                        .foregroundColor(.posTextPrimary)
                     Text(L10n.t("%lld shown • %@ takings", filteredOrders.count, CurrencyUtils.formatRp(todaysTotal)))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(.white.opacity(0.85))
+                        .font(PosTypography.caption)
+                        .foregroundColor(.posTextSecondary)
                         .lineLimit(1)
                 }
             }
             Spacer()
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(searchFocused ? .posPrimary : .white.opacity(0.85))
+                    .font(PosTypography.labelSemibold)
+                    .foregroundColor(searchFocused ? .posPrimary : .posTextSecondary)
                 TextField("Search order, customer", text: $searchText)
-                    .font(.system(size: 14))
+                    .font(PosTypography.body)
                     .foregroundColor(.posTextPrimary)
                     .tint(.posPrimary)
                     .focused($searchFocused)
@@ -157,21 +155,22 @@ struct OrdersView: View {
                 if !searchText.isEmpty {
                     Button { searchText = "" } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 14))
+                            .font(PosTypography.body)
                             .foregroundColor(.posTextSecondary)
                     }.buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, 12)
             .frame(width: 300, height: 36)
-            .background(Color.posRowEven.opacity(searchFocused ? 1 : 0.14))
+            .background(Color.posRowEven)
             .clipShape(RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.posOutlineVariant.opacity(searchFocused ? 0.8 : 0.3), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.posOutlineVariant.opacity(searchFocused ? 0.8 : 0.5), lineWidth: 1))
             .animation(.easeInOut(duration: 0.15), value: searchFocused)
         }
         .padding(.horizontal, 16)
         .frame(height: 56)
-        .background(Color.posPrimaryGradient)
+        .background(Color.posSurfaceContainer)
+        .overlay(Rectangle().fill(Color.posDivider).frame(height: 1), alignment: .bottom)
     }
 
     // MARK: - Sticky column header
@@ -182,7 +181,7 @@ struct OrdersView: View {
             ForEach(columns, id: \.title) { col in
                 Text(LocalizedStringKey(col.title))
                     .textCase(.uppercase)
-                    .font(.system(size: 11, weight: .bold))
+                    .font(PosTypography.microBold)
                     .posTracking(0.4)
                     .foregroundColor(.posTextSecondary)
                     .frame(maxWidth: .infinity, alignment: col.alignment)
@@ -207,19 +206,6 @@ struct OrdersView: View {
             footerButton("Refresh", icon: "arrow.clockwise", color: .posTextPrimary, filled: false) {
                 Task { await ordersVM.refresh() }
             }
-            footerButton("Settings", icon: "gearshape.fill", color: .posTextPrimary, filled: false) { showSettings = true }
-            Spacer().frame(width: 4)
-            Button { session.logOut() } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "rectangle.portrait.and.arrow.right").font(.system(size: 13, weight: .bold))
-                    Text("Logout").font(.system(size: 13, weight: .bold))
-                }
-                .foregroundColor(.posStatusVoid)
-                .frame(height: 44).padding(.horizontal, 16)
-                .background(Color.posStatusVoid.opacity(0.08))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.posStatusVoid.opacity(0.25), lineWidth: 1))
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-            }.buttonStyle(.plain)
         }
         .padding(.horizontal, 12)
         .frame(height: 64)
@@ -231,8 +217,8 @@ struct OrdersView: View {
     private func footerButton(_ title: String, icon: String, color: Color, filled: Bool = true, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Image(systemName: icon).font(.system(size: 12, weight: .bold)).foregroundColor(filled ? .white : color)
-                Text(LocalizedStringKey(title)).font(.system(size: 12, weight: .semibold)).foregroundColor(filled ? .white : .posTextPrimary).lineLimit(1)
+                Image(systemName: icon).font(PosTypography.captionBold).foregroundColor(filled ? .white : color)
+                Text(LocalizedStringKey(title)).font(PosTypography.captionSemibold).foregroundColor(filled ? .white : .posTextPrimary).lineLimit(1)
             }
             .padding(.horizontal, 12).frame(height: 44)
             .background(filled ? AnyShapeStyle(Color.posPrimaryGradient) : AnyShapeStyle(Color.posRowEven))

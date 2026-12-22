@@ -59,14 +59,14 @@ struct ToastView: View {
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundColor(toast.style.color)
             Text(toast.message)
-                .font(.system(size: 14, weight: .semibold))
+                .font(PosTypography.bodySemibold)
                 .foregroundColor(.posTextPrimary)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
             Spacer(minLength: 8)
             Button { } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(PosTypography.microBold)
                     .foregroundColor(.posTextSecondary)
             }
             .buttonStyle(.plain)

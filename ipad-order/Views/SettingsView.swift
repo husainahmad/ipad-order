@@ -8,6 +8,7 @@ struct SettingsView: View {
     @EnvironmentObject var themeManager: ThemeManager
 
     @State private var showDeviceAddressDialog = false
+    @State private var showAllBluetoothDevices = false
     @StateObject private var viewModel: SettingsViewModel
 
     @ObservedObject private var printerManager = PrinterManager.shared
@@ -49,7 +50,7 @@ struct SettingsView: View {
                             Image(systemName: "rectangle.portrait.and.arrow.right")
                             Text("Logout")
                         }
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(PosTypography.cardTitle)
                     }
                     .buttonStyle(PosButtonStyle(filled: false, outlineColor: .posStatusVoid))
                 }
@@ -68,7 +69,7 @@ struct SettingsView: View {
                     .font(.system(size: 16))
                     .foregroundColor(.white.opacity(0.9))
                 Text("Settings")
-                    .font(.system(size: 20, weight: .bold))
+                    .font(PosTypography.screenTitle)
                     .foregroundColor(.white)
             }
             Spacer()
@@ -76,13 +77,16 @@ struct SettingsView: View {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(PosTypography.cardTitleBold)
                     .foregroundColor(.white)
                     .frame(width: 36, height: 36)
                     .background(Color.white.opacity(0.15))
                     .clipShape(Circle())
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(Text(LocalizedStringKey("Close")))
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 14)
@@ -101,13 +105,13 @@ struct SettingsView: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(viewModel.username)
-                    .font(.system(size: 18, weight: .bold))
+                    .font(PosTypography.topBarTitle)
                     .foregroundColor(.posTextPrimary)
                 Text("Store : \(viewModel.storeName)")
-                    .font(.system(size: 14))
+                    .font(PosTypography.body)
                     .foregroundColor(.posTextSecondary)
                 Text("Brand : \(viewModel.brandName)")
-                    .font(.system(size: 14))
+                    .font(PosTypography.body)
                     .foregroundColor(.posTextSecondary)
             }
             Spacer()
@@ -122,14 +126,14 @@ struct SettingsView: View {
                     .font(.system(size: 16))
                     .foregroundColor(.posPrimary)
                 Text("Appearance")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(PosTypography.subTitle)
                     .foregroundColor(.posPrimary)
                 Spacer()
                 Image(systemName: themeManager.theme.icon)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(PosTypography.bodySemibold)
                     .foregroundColor(.posAccent)
                 Text(LocalizedStringKey(themeManager.theme.displayName))
-                    .font(.system(size: 13, weight: .bold))
+                    .font(PosTypography.labelBold)
                     .foregroundColor(.posAccent)
             }
 
@@ -143,11 +147,11 @@ struct SettingsView: View {
                                 .font(.system(size: 18))
                                 .foregroundColor(themeManager.theme == mode ? .white : .posTextSecondary)
                             Text(LocalizedStringKey(mode.displayName))
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(PosTypography.captionSemibold)
                                 .foregroundColor(themeManager.theme == mode ? .white : .posTextPrimary)
                             if mode == .cafe {
                                 Text(LocalizedStringKey(mode.description))
-                                    .font(.system(size: 10, weight: .medium))
+                                    .font(PosTypography.micro)
                                     .foregroundColor(themeManager.theme == mode ? .white.opacity(0.85) : .posTextSecondary)
                             }
                         }
@@ -166,9 +170,9 @@ struct SettingsView: View {
 
             HStack(spacing: 6) {
                 Image(systemName: "info.circle")
-                    .font(.system(size: 12))
+                    .font(PosTypography.caption)
                 Text("Café: Warm Harmoni palette for Coffee & Restaurant POS. Light is default.")
-                    .font(.system(size: 12))
+                    .font(PosTypography.caption)
             }
             .foregroundColor(.posTextSecondary)
         }
@@ -184,12 +188,12 @@ struct SettingsView: View {
                     .font(.system(size: 16))
                     .foregroundColor(.posPrimary)
                 Text("Language")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(PosTypography.subTitle)
                     .foregroundColor(.posPrimary)
             }
 
             Text("The app and printed receipts use this language.")
-                .font(.system(size: 12))
+                .font(PosTypography.caption)
                 .foregroundColor(.posTextSecondary)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -210,13 +214,13 @@ struct SettingsView: View {
                     .font(.system(size: 16))
                     .foregroundColor(.posPrimary)
                 Text("Device Address")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(PosTypography.subTitle)
                     .foregroundColor(.posPrimary)
             }
 
             HStack(spacing: 10) {
                 Text(viewModel.deviceAddress.isEmpty ? L10n.t("Not set") : viewModel.deviceAddress)
-                    .font(.system(size: 14))
+                    .font(PosTypography.body)
                     .foregroundColor(viewModel.deviceAddress.isEmpty ? .posTextSecondary : .posTextPrimary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -247,13 +251,13 @@ struct SettingsView: View {
                     .font(.system(size: 16))
                     .foregroundColor(.posPrimary)
                 Text("Server")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(PosTypography.subTitle)
                     .foregroundColor(.posPrimary)
             }
 
             HStack(spacing: 10) {
                 Image(systemName: "network")
-                    .font(.system(size: 14))
+                    .font(PosTypography.body)
                     .foregroundColor(.posTextSecondary)
                 TextField("Host (e.g. pos-harmoni.my.id)", text: $viewModel.serverHost)
             }
@@ -264,7 +268,7 @@ struct SettingsView: View {
 
             HStack(spacing: 10) {
                 Image(systemName: "number")
-                    .font(.system(size: 14))
+                    .font(PosTypography.body)
                     .foregroundColor(.posTextSecondary)
                 TextField("Port (default 443)", text: $viewModel.serverPort)
                     .keyboardType(.numberPad)
@@ -276,7 +280,7 @@ struct SettingsView: View {
 
             HStack(spacing: 10) {
                 Image(systemName: "square.stack.2down.fill")
-                    .font(.system(size: 14))
+                    .font(PosTypography.body)
                     .foregroundColor(.posTextSecondary)
                 Picker("Scheme", selection: $viewModel.serverScheme) {
                     Text("HTTP").tag("http")
@@ -296,7 +300,7 @@ struct SettingsView: View {
 
             if !viewModel.serverStatus.isEmpty {
                 Text(viewModel.serverStatus)
-                    .font(.system(size: 13))
+                    .font(PosTypography.label)
                     .foregroundColor(.posStatusPaid)
             }
         }
@@ -310,7 +314,7 @@ struct SettingsView: View {
                     .font(.system(size: 16))
                     .foregroundColor(.posPrimary)
                 Text("Printer")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(PosTypography.subTitle)
                     .foregroundColor(.posPrimary)
                 Spacer()
                 Picker("", selection: $viewModel.printerType) {
@@ -331,6 +335,17 @@ struct SettingsView: View {
         .onChange(of: viewModel.printerType) { _ in
             viewModel.savePrinterType()
         }
+        .onChange(of: printerManager.connectionErrorMessage) { message in
+            if let message = message, !message.isEmpty {
+                viewModel.setPrinterStatus(message, isError: true)
+            }
+        }
+        .onChange(of: printerManager.isPrinterReady) { ready in
+            guard ready, let peripheral = printerManager.connectedPeripheral else { return }
+            let name = peripheral.name ?? L10n.t("Printer")
+            viewModel.saveBluetoothPrinter(identifier: peripheral.identifier.uuidString, name: name)
+            viewModel.setPrinterStatus(L10n.t("Connected to %@", name))
+        }
     }
 
     @ViewBuilder
@@ -341,7 +356,7 @@ struct SettingsView: View {
                 .fill(bluetoothStateColor)
                 .frame(width: 10, height: 10)
             Text(bluetoothStateText)
-                .font(.system(size: 13))
+                .font(PosTypography.label)
                 .foregroundColor(.posTextSecondary)
             Spacer()
         }
@@ -349,16 +364,17 @@ struct SettingsView: View {
         if let peripheral = printerManager.connectedPeripheral {
             HStack(spacing: 10) {
                 Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 14))
+                    .font(PosTypography.body)
                     .foregroundColor(.posStatusPaid)
                 Text(LocalizedStringKey(peripheral.name ?? "Printer"))
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(PosTypography.bodySemibold)
                     .foregroundColor(.posTextPrimary)
                 Spacer()
                 Button("Disconnect") {
                     printerManager.disconnect()
+                    viewModel.setPrinterStatus(L10n.t("Disconnected"))
                 }
-                .font(.system(size: 13, weight: .semibold))
+                .font(PosTypography.labelSemibold)
                 .foregroundColor(.posStatusVoid)
                 .buttonStyle(.plain)
             }
@@ -372,34 +388,34 @@ struct SettingsView: View {
                 ProgressView()
                     .controlSize(.small)
                 Text("Scanning for printers...")
-                    .font(.system(size: 13))
+                    .font(PosTypography.label)
                     .foregroundColor(.posTextSecondary)
             }
         }
 
         if !printerManager.discoveredPeripherals.isEmpty {
             VStack(spacing: 8) {
-                ForEach(printerManager.discoveredPeripherals, id: \.identifier) { peripheral in
+                ForEach(displayedBluetoothPeripherals, id: \.identifier) { peripheral in
                     Button {
                         connectBluetooth(to: peripheral)
                     } label: {
                         HStack(spacing: 10) {
                             Image(systemName: "printer.fill")
-                                .font(.system(size: 14))
+                                .font(PosTypography.body)
                                 .foregroundColor(.posPrimary)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(LocalizedStringKey(peripheral.name ?? "Unknown printer"))
-                                    .font(.system(size: 14, weight: .semibold))
+                                    .font(PosTypography.bodySemibold)
                                     .foregroundColor(.posTextPrimary)
-                                Text(peripheral.identifier.uuidString)
-                                    .font(.system(size: 11))
+                                Text(bluetoothSubtitle(for: peripheral))
+                                    .font(PosTypography.micro)
                                     .foregroundColor(.posTextSecondary)
                                     .lineLimit(1)
                             }
                             Spacer()
                             if printerManager.connectedPeripheral?.identifier == peripheral.identifier {
                                 Image(systemName: "link")
-                                    .font(.system(size: 13))
+                                    .font(PosTypography.label)
                                     .foregroundColor(.posStatusPaid)
                             }
                         }
@@ -410,6 +426,18 @@ struct SettingsView: View {
                     .buttonStyle(.plain)
                 }
             }
+            if hiddenBluetoothPeripheralCount > 0 {
+                Button {
+                    showAllBluetoothDevices.toggle()
+                } label: {
+                    Text(showAllBluetoothDevices
+                         ? L10n.t("Show printers only")
+                         : L10n.t("Show all Bluetooth devices (%d)", hiddenBluetoothPeripheralCount))
+                }
+                .font(PosTypography.labelSemibold)
+                .foregroundColor(.posPrimary)
+                .buttonStyle(.plain)
+            }
         }
 
         HStack(spacing: 10) {
@@ -417,6 +445,8 @@ struct SettingsView: View {
                 if printerManager.isScanning {
                     printerManager.stopScan()
                 } else {
+                    showAllBluetoothDevices = false
+                    viewModel.setPrinterStatus("")
                     printerManager.startScan()
                 }
             } label: {
@@ -437,13 +467,13 @@ struct SettingsView: View {
 
         if !viewModel.printerStatus.isEmpty {
             Text(viewModel.printerStatus)
-                .font(.system(size: 13))
-                .foregroundColor(.posStatusPaid)
+                .font(PosTypography.label)
+                .foregroundColor(viewModel.printerStatusIsError ? .posStatusVoid : .posStatusPaid)
         }
 
         Label("Bluetooth mode works with ESC/POS thermal printers that expose a BLE service (e.g. VSC TM-58D PRO). SM58 prints Unicode via iPad raster (GS v 0).",
               systemImage: "info.circle")
-            .font(.system(size: 12))
+            .font(PosTypography.caption)
             .foregroundColor(.posTextSecondary)
     }
 
@@ -451,7 +481,7 @@ struct SettingsView: View {
     private var networkPrinterContent: some View {
         HStack(spacing: 10) {
             Image(systemName: "globe")
-                .font(.system(size: 14))
+                .font(PosTypography.body)
                 .foregroundColor(.posTextSecondary)
             TextField("Address (IP)", text: $viewModel.printerAddress)
                 .keyboardType(.numbersAndPunctuation)
@@ -463,7 +493,7 @@ struct SettingsView: View {
 
         HStack(spacing: 10) {
             Image(systemName: "number")
-                .font(.system(size: 14))
+                .font(PosTypography.body)
                 .foregroundColor(.posTextSecondary)
             TextField("Port (network, default 9100)", text: $viewModel.printerPort)
                 .keyboardType(.numberPad)
@@ -492,13 +522,13 @@ struct SettingsView: View {
 
         if !viewModel.printerStatus.isEmpty {
             Text(viewModel.printerStatus)
-                .font(.system(size: 13))
-                .foregroundColor(.posStatusPaid)
+                .font(PosTypography.label)
+                .foregroundColor(viewModel.printerStatusIsError ? .posStatusVoid : .posStatusPaid)
         }
 
         Label("On iPad, only network (TCP/IP) ESC/POS thermal printers are supported. Unicode via hybrid raster works for 58mm SM58.",
               systemImage: "info.circle")
-            .font(.system(size: 12))
+            .font(PosTypography.caption)
             .foregroundColor(.posTextSecondary)
     }
 
@@ -528,18 +558,29 @@ struct SettingsView: View {
     }
 
     private func connectBluetooth(to peripheral: CBPeripheral) {
-        viewModel.printerStatus = L10n.t("Connecting to %@...", peripheral.name ?? L10n.t("Printer"))
+        viewModel.setPrinterStatus(L10n.t("Connecting to %@...", peripheral.name ?? L10n.t("Printer")))
         printerManager.connect(to: peripheral)
-        viewModel.saveBluetoothPrinter(name: peripheral.name ?? "")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-            Task { @MainActor in
-                if printerManager.connectedPeripheral?.identifier == peripheral.identifier {
-                    viewModel.printerStatus = L10n.t("Connected to %@", peripheral.name ?? L10n.t("Printer"))
-                } else {
-                    viewModel.printerStatus = L10n.t("Connecting... (make sure printer is on)")
-                }
-            }
+    }
+
+    private var displayedBluetoothPeripherals: [CBPeripheral] {
+        let all = printerManager.sortedDiscoveredPeripherals
+        guard !showAllBluetoothDevices else { return all }
+        let likely = all.filter { printerManager.isLikelyPrinter($0) }
+        return likely.isEmpty ? all : likely
+    }
+
+    private var hiddenBluetoothPeripheralCount: Int {
+        let all = printerManager.sortedDiscoveredPeripherals
+        let likelyCount = all.filter { printerManager.isLikelyPrinter($0) }.count
+        guard likelyCount > 0 else { return 0 }
+        return max(0, all.count - likelyCount)
+    }
+
+    private func bluetoothSubtitle(for peripheral: CBPeripheral) -> String {
+        if let rssi = printerManager.signalStrength(for: peripheral) {
+            return "\(peripheral.identifier.uuidString) · \(rssi) dBm"
         }
+        return peripheral.identifier.uuidString
     }
 }
 

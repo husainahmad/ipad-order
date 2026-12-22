@@ -21,20 +21,20 @@ struct DeviceAddressDialog: View {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Device & Server")
-                            .font(.system(size: 20, weight: .bold))
+                            .font(PosTypography.screenTitle)
                             .foregroundColor(.posTextPrimary)
                         Text("Identify this iPad and choose the server it talks to")
-                            .font(.system(size: 13))
+                            .font(PosTypography.label)
                             .foregroundColor(.posTextSecondary)
                     }
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Device Address")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(PosTypography.bodyBold)
                             .foregroundColor(.posTextPrimary)
                         HStack(spacing: 10) {
                             Image(systemName: "iphone")
-                                .font(.system(size: 15))
+                                .font(PosTypography.cardTitle)
                                 .foregroundColor(.posPrimary)
                                 .frame(width: 22)
                             TextField("Unique address / IMEI", text: $draft)
@@ -52,7 +52,7 @@ struct DeviceAddressDialog: View {
                         )
 
                         Text("Stored only on this iPad.")
-                            .font(.system(size: 12))
+                            .font(PosTypography.caption)
                             .foregroundColor(.posTextSecondary)
                     }
 
@@ -60,11 +60,11 @@ struct DeviceAddressDialog: View {
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Server")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(PosTypography.bodyBold)
                             .foregroundColor(.posTextPrimary)
                         HStack(spacing: 10) {
                             Image(systemName: "network")
-                                .font(.system(size: 15))
+                                .font(PosTypography.cardTitle)
                                 .foregroundColor(.posPrimary)
                                 .frame(width: 22)
                             TextField("Host (e.g. 127.0.0.2)", text: $serverHost)
@@ -83,7 +83,7 @@ struct DeviceAddressDialog: View {
 
                         HStack(spacing: 10) {
                             Image(systemName: "number")
-                                .font(.system(size: 15))
+                                .font(PosTypography.cardTitle)
                                 .foregroundColor(.posPrimary)
                                 .frame(width: 22)
                             TextField("Port (default 443)", text: $serverPort)
@@ -100,7 +100,7 @@ struct DeviceAddressDialog: View {
 
                         HStack(spacing: 10) {
                             Image(systemName: "square.stack.2down.fill")
-                                .font(.system(size: 14))
+                                .font(PosTypography.body)
                                 .foregroundColor(.posTextSecondary)
                             Picker("Scheme", selection: $serverScheme) {
                                 Text("HTTP").tag("http")
@@ -124,7 +124,7 @@ struct DeviceAddressDialog: View {
                                   ? "exclamationmark.triangle.fill"
                                   : "checkmark.circle.fill")
                             Text(status)
-                                .font(.system(size: 13))
+                                .font(PosTypography.label)
                         }
                         .foregroundColor(statusIsError ? .posStatusVoid : .posStatusPaid)
                     }
@@ -133,14 +133,14 @@ struct DeviceAddressDialog: View {
                         save()
                     } label: {
                         Text("Save")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(PosTypography.cardTitle)
                             .frame(maxWidth: .infinity, minHeight: 46)
                     }
                     .buttonStyle(PosButtonStyle(filled: true))
                     .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 .padding(20)
-                .frame(width: min(460, UIScreen.main.bounds.width - 48))
+                .frame(width: min(460, PosWindowMetrics.bounds.width - 48))
                 .background(Color.posSurface)
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .shadow(color: Color.black.opacity(0.2), radius: 24, x: 0, y: 10)

@@ -11,9 +11,6 @@ struct TableOrderView: View {
 
     @State private var selectedProduct: Product?
     @State private var showCustomerPicker = false
-    @State private var query = ""
-
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 4)
 
     @MainActor
     init(tableId: Int, container: DependencyContainer,
@@ -30,13 +27,18 @@ struct TableOrderView: View {
         ZStack {
             VStack(spacing: 0) {
                 topBar
-                if let error = viewModel.error, !error.isEmpty {
-                    errorBanner(error)
+                if let error = viewModel.error, !error.isEmpty,
+                   !(viewModel.products.isEmpty && viewModel.categories.isEmpty) {
+                    PosErrorBanner(message: error, onDismiss: { viewModel.clearError() })
                 }
-                HStack(spacing: 0) {
-                    categoryColumn
-                    productColumn
-                    cartColumn
+                GeometryReader { proxy in
+                    let cartWidth = min(320, max(260, proxy.size.width * 0.34))
+                    HStack(spacing: 0) {
+                        PosCatalogView(model: catalogModel)
+                        cartColumn
+                            .frame(width: cartWidth)
+                    }
+                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
                 }
             }
             if let product = selectedProduct {
@@ -82,195 +84,117 @@ struct TableOrderView: View {
             if viewModel.customer.isEmpty { viewModel.setCustomer(initialCustomer) }
             await viewModel.load()
             await viewModel.loadCategories()
+            await viewModel.loadBestSellersIfNeeded()
         }
     }
 
     private var topBar: some View {
-        HStack(spacing: 12) {
-            Button(action: onBack) {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundColor(.white)
-                    .frame(width: 36, height: 36)
-                    .background(Color.white.opacity(0.16))
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
-            }.buttonStyle(.plain)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(L10n.t("Add Order · %@", viewModel.table?.nameValue.isEmpty == false
-                           ? viewModel.table!.nameValue : "#\(viewModel.table?.id ?? 0)"))
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundColor(.white)
-                let guests = viewModel.table?.guestCountValue ?? 0
-                let meta = [viewModel.table?.floor?.nameValue ?? viewModel.table?.zoneValue ?? "",
-                            guests > 0 ? L10n.t("%lld guests", guests) : ""]
-                    .filter { !$0.isEmpty }.joined(separator: " · ")
-                if !meta.isEmpty {
-                    Text(meta).font(.system(size: 12)).foregroundColor(.white.opacity(0.85))
-                }
-            }
-            Spacer()
-            Button {
+        PosTopBar(icon: "chevron.left",
+                  title: L10n.t("Add Order · %@", tableTitle),
+                  subtitle: tableMeta,
+                  onLeadingTap: onBack) {
+            PosTopBarButton(title: viewModel.customer.isEmpty ? L10n.t("Add customer") : viewModel.customer,
+                            icon: "person.fill") {
                 showCustomerPicker = true
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "person.fill").font(.system(size: 12, weight: .bold))
-                    Text(viewModel.customer.isEmpty ? L10n.t("Add customer") : viewModel.customer)
-                        .font(.system(size: 13, weight: .semibold))
-                        .lineLimit(1)
-                }
-                .foregroundColor(.white)
-                .padding(.horizontal, 12).frame(height: 36)
-                .background(Color.white.opacity(0.16))
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-            }.buttonStyle(.plain)
-        }
-        .padding(.horizontal, 14)
-        .frame(height: 56)
-        .background(Color.posPrimaryGradient)
-    }
-
-    private func errorBanner(_ message: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.posStatusVoid)
-            Text(message).font(.system(size: 13, weight: .medium)).foregroundColor(.posStatusVoid)
-                .lineLimit(2)
-            Spacer()
-            Button { viewModel.clearError() } label: {
-                Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundColor(.posStatusVoid)
-            }.buttonStyle(.plain)
-        }
-        .padding(.horizontal, 12).frame(minHeight: 40)
-        .background(Color.posStatusVoid.opacity(0.08))
-    }
-
-    private var filteredProducts: [Product] {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return viewModel.products }
-        return viewModel.products.filter { $0.nameValue.localizedCaseInsensitiveContains(trimmed) }
-    }
-
-    private var categoryColumn: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Category")
-                .font(.system(size: 15, weight: .bold))
-                .foregroundColor(.posTextPrimary)
-                .padding(.horizontal, 4)
-            ScrollView {
-                VStack(spacing: 8) {
-                    ForEach(viewModel.categories) { category in
-                        Button {
-                            Task { await viewModel.selectCategory(category) }
-                        } label: {
-                            Text(category.name ?? "")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundColor(viewModel.selectedCategoryId == category.id ? .white : .posTextPrimary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.vertical, 12).padding(.horizontal, 12)
-                                .background(viewModel.selectedCategoryId == category.id
-                                            ? AnyShapeStyle(Color.posPrimaryGradient)
-                                            : AnyShapeStyle(Color.posSurfaceContainerHigh))
-                                .clipShape(RoundedRectangle(cornerRadius: PosShape.cornerMedium))
-                        }.buttonStyle(.plain)
-                    }
-                }
             }
         }
-        .padding(12)
-        .background(Color.posBgLight)
-        .frame(width: 170)
     }
 
-    private var productColumn: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundColor(.posTextSecondary)
-                TextField("Search products", text: $query)
-                    .font(.system(size: 14))
-                    .disableAutocorrection(true)
-            }
-            .padding(.horizontal, 12)
-            .frame(height: 40)
-            .background(Color.posSurfaceContainerHigh)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            .padding(12)
+    private var tableTitle: String {
+        viewModel.table?.nameValue.isEmpty == false ? viewModel.table!.nameValue : "#\(viewModel.table?.id ?? 0)"
+    }
 
-            if viewModel.loadingProducts || viewModel.loadingCategories {
-                Spacer()
-                ProgressView().scaleEffect(1.2)
-                Spacer()
-            } else {
-                ScrollView {
-                    LazyVGrid(columns: columns, spacing: 10) {
-                        ForEach(filteredProducts) { product in
-                            ProductCard(product: product, isBestSeller: false) {
-                                Task {
-                                    if await viewModel.requiresCustomizationPicker(for: product) {
-                                        selectedProduct = product
-                                    } else {
-                                        viewModel.applySingleSkuProduct(product)
-                                    }
-                                }
-                            }
-                            .onAppear {
-                                if product.id == filteredProducts.suffix(6).first?.id {
-                                    Task { await viewModel.loadMoreProducts() }
-                                }
-                            }
-                        }
-                    }.padding(10)
-                    if viewModel.loadingMoreProducts {
-                        ProgressView().padding(.bottom, 12)
-                    }
-                }
-            }
+    private var tableMeta: String {
+        let guests = viewModel.table?.guestCountValue ?? 0
+        return [viewModel.table?.floor?.nameValue ?? viewModel.table?.zoneValue ?? "",
+                guests > 0 ? L10n.t("%lld guests", guests) : ""]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    private var catalogModel: PosCatalogModel {
+        let catalogError = viewModel.products.isEmpty && viewModel.categories.isEmpty ? viewModel.error : nil
+        return PosCatalogModel(categories: viewModel.categories,
+                               selectedCategoryId: viewModel.selectedCategoryId,
+                               products: viewModel.products,
+                               selectedCategoryName: selectedCategoryName,
+                               loadingCategories: viewModel.loadingCategories,
+                               loadingProducts: viewModel.loadingProducts,
+                               loadingMore: viewModel.loadingMoreProducts,
+                               error: catalogError,
+                               bestSellerIds: viewModel.bestSellerIds,
+                               onSelectCategory: { category in
+                                   Task { await viewModel.selectCategory(category) }
+                               },
+                               onSelectProduct: { product in
+                                   Task {
+                                       if await viewModel.requiresCustomizationPicker(for: product) {
+                                           selectedProduct = product
+                                       } else {
+                                           viewModel.applySingleSkuProduct(product)
+                                       }
+                                   }
+                               },
+                               onLoadMore: {
+                                   Task { await viewModel.loadMoreProducts() }
+                               },
+                               onRetry: {
+                                   viewModel.clearError()
+                                   Task {
+                                       await viewModel.load()
+                                       await viewModel.loadCategories()
+                                   }
+                               })
+    }
+
+    private var selectedCategoryName: String {
+        if let id = viewModel.selectedCategoryId,
+           let category = viewModel.categories.first(where: { $0.id == id }) {
+            return category.name ?? ""
         }
-        .background(Color.posSurface)
-        .frame(maxWidth: .infinity)
+        return "All Categories"
     }
 
     private var cartColumn: some View {
         VStack(spacing: 0) {
-            HStack {
-                Image(systemName: "cart.fill").foregroundColor(.posPrimary)
-                Text("New Items").font(.system(size: 16, weight: .bold)).foregroundColor(.posTextPrimary)
-                Spacer()
-                if !viewModel.cart.isEmpty {
-                    Text("\(viewModel.cart.reduce(0) { $0 + $1.quantity })")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundColor(.white)
-                        .frame(width: 24, height: 24)
-                        .background(Color.posPrimary)
-                        .clipShape(Circle())
-                }
-            }
-            .padding(.horizontal, 12).frame(height: 48)
-            .background(Color.posSurfaceContainer)
-            .overlay(Rectangle().fill(Color.posDivider).frame(height: 1), alignment: .bottom)
+            PosCartHeader(title: "New Items",
+                          itemCount: viewModel.cart.reduce(0) { $0 + $1.quantity })
 
             if viewModel.cart.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "cart.badge.plus").font(.system(size: 28)).foregroundColor(.posAccent)
-                    Text("Cart is empty").font(.system(size: 14, weight: .semibold)).foregroundColor(.posTextPrimary)
-                    Text("Tap a product to add items").font(.system(size: 12)).foregroundColor(.posTextSecondary)
-                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                PosCartEmptyState()
             } else {
                 ScrollView {
-                    VStack(spacing: 8) {
-                        ForEach(viewModel.cart) { item in
-                            CartRow(item: item,
-                                    onDecrement: { viewModel.decrement(lineKey: item.lineKey) },
-                                    onIncrement: { viewModel.increment(lineKey: item.lineKey) },
-                                    onDelete: { viewModel.removeLine(lineKey: item.lineKey) })
-                        }
-                    }.padding(10)
+                    PosCartLines(items: viewModel.cart,
+                                 grouped: false,
+                                 onIncrement: { item in
+                                     withAnimation(.spring(response: 0.28, dampingFraction: 0.65)) {
+                                         viewModel.increment(lineKey: item.lineKey)
+                                     }
+                                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                 },
+                                 onDecrement: { item in
+                                     withAnimation(.spring(response: 0.28, dampingFraction: 0.65)) {
+                                         viewModel.decrement(lineKey: item.lineKey)
+                                     }
+                                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                 },
+                                 onDelete: { item in
+                                     withAnimation(.spring(response: 0.32, dampingFraction: 0.7)) {
+                                         viewModel.removeLine(lineKey: item.lineKey)
+                                     }
+                                     UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                 })
+                    .padding(10)
                 }
             }
 
             VStack(spacing: 6) {
-                summaryLine("Previous total", CurrencyUtils.formatRp(viewModel.runningTotal))
-                summaryLine("New items", CurrencyUtils.formatRp(viewModel.newItemsTotal))
+                PosSummaryRow(label: "Previous total", value: CurrencyUtils.formatRp(viewModel.runningTotal))
+                PosSummaryRow(label: "New items", value: CurrencyUtils.formatRp(viewModel.newItemsTotal))
                 Divider()
-                summaryLine("Table total", CurrencyUtils.formatRp(viewModel.tableTotal), bold: true)
+                PosSummaryRow(label: "Table total",
+                              value: CurrencyUtils.formatRp(viewModel.tableTotal),
+                              emphasized: true,
+                              valueColor: .posAccent)
                 Button {
                     Task {
                         if await viewModel.sendToKitchen() { onOrderSent() }
@@ -280,7 +204,7 @@ struct TableOrderView: View {
                         if viewModel.submitting {
                             ProgressView().tint(.white)
                         } else {
-                            Text("Send to Kitchen").font(.system(size: 15, weight: .bold))
+                            Text(LocalizedStringKey("Send to Kitchen")).font(PosTypography.button)
                         }
                     }
                     .frame(maxWidth: .infinity, minHeight: 48)
@@ -291,7 +215,7 @@ struct TableOrderView: View {
                 Button {
                     viewModel.clearNewItems()
                 } label: {
-                    Text("Cancel New Items").frame(maxWidth: .infinity, minHeight: 44)
+                    Text(LocalizedStringKey("Cancel New Items")).frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(PosButtonStyle(filled: false))
                 .disabled(viewModel.cart.isEmpty || viewModel.submitting)
@@ -299,19 +223,7 @@ struct TableOrderView: View {
             .padding(12)
             .background(Color.posBgLight)
         }
-        .frame(width: 310)
         .background(Color.posBgLight)
     }
 
-    private func summaryLine(_ label: String, _ value: String, bold: Bool = false) -> some View {
-        HStack {
-            Text(LocalizedStringKey(label))
-                .font(.system(size: 12, weight: bold ? .bold : .regular))
-                .foregroundColor(.posTextSecondary)
-            Spacer()
-            Text(value)
-                .font(.system(size: 13, weight: bold ? .bold : .semibold))
-                .foregroundColor(bold ? .posAccent : .posTextPrimary)
-        }
-    }
 }

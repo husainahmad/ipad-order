@@ -15,11 +15,11 @@ struct OrderFilterBar: View {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: f.icon).font(.system(size: 11, weight: .bold))
-                        Text(LocalizedStringKey(f.rawValue)).font(.system(size: 13, weight: .bold))
+                        Image(systemName: f.icon).font(PosTypography.microBold)
+                        Text(LocalizedStringKey(f.rawValue)).font(PosTypography.labelBold)
                         if f != .all {
                             Text("\(count(for: f))")
-                                .font(.system(size: 11, weight: .bold))
+                                .font(PosTypography.microBold)
                                 .padding(.horizontal, 6).padding(.vertical, 2)
                                 .background(Color.white.opacity(selectedFilter == f ? 0.22 : 0.0))
                                 .clipShape(Capsule())
@@ -39,7 +39,7 @@ struct OrderFilterBar: View {
                     withAnimation(.easeOut(duration: 0.2)) { selectedFilter = .all }
                     onClear()
                 }
-                .font(.system(size: 13, weight: .semibold))
+                .font(PosTypography.labelSemibold)
                 .foregroundColor(.posTextSecondary)
                 .buttonStyle(.plain)
             }

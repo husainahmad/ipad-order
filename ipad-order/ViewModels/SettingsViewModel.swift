@@ -18,6 +18,7 @@ final class SettingsViewModel: ObservableObject {
     @Published var printerPort: String
     @Published var serverScheme: String
     @Published var printerStatus = ""
+    @Published var printerStatusIsError = false
 
     var username: String { tokenStore.username }
     var storeName: String { tokenStore.storeName }
@@ -60,34 +61,42 @@ final class SettingsViewModel: ObservableObject {
         serverStatus = L10n.t("Saved. Server: %@", appConfig.baseURL)
     }
 
+    func setPrinterStatus(_ status: String, isError: Bool = false) {
+        printerStatus = status
+        printerStatusIsError = isError
+    }
+
     func savePrinter() {
         let port = Int(printerPort) ?? 9100
         PrinterManager.save(type: printerType,
                             address: printerAddress,
                             port: port,
-                            name: PrinterManager.savedPrinterName)
-        printerStatus = printerType == PrinterManager.typeBluetooth
+                            name: PrinterManager.savedPrinterName,
+                            identifier: PrinterManager.savedPrinterIdentifier)
+        setPrinterStatus(printerType == PrinterManager.typeBluetooth
             ? L10n.t("Bluetooth printer saved")
-            : L10n.t("Printer saved: network")
+            : L10n.t("Printer saved: network"))
     }
 
     func savePrinterType() {
         PrinterManager.save(type: printerType,
                             address: PrinterManager.address,
                             port: PrinterManager.port,
-                            name: PrinterManager.savedPrinterName)
+                            name: PrinterManager.savedPrinterName,
+                            identifier: PrinterManager.savedPrinterIdentifier)
     }
 
-    func saveBluetoothPrinter(name: String) {
+    func saveBluetoothPrinter(identifier: String, name: String) {
         PrinterManager.save(type: PrinterManager.typeBluetooth,
                             address: PrinterManager.address,
                             port: PrinterManager.port,
-                            name: name)
+                            name: name,
+                            identifier: identifier)
     }
 
     func testPrint() {
         savePrinter()
-        printerStatus = L10n.t("Printing...")
+        setPrinterStatus(L10n.t("Printing..."))
         let text = "KOPI HARMONI\n"
             + "----------------------------\n"
             + "TEST PRINT\n"
@@ -99,9 +108,9 @@ final class SettingsViewModel: ObservableObject {
                 guard let self else { return }
                 switch result {
                 case .success:
-                    self.printerStatus = L10n.t("Print sent successfully")
+                    self.setPrinterStatus(L10n.t("Print sent successfully"))
                 case .failure(let error):
-                    self.printerStatus = L10n.t("Print failed: %@", error.localizedDescription)
+                    self.setPrinterStatus(L10n.t("Print failed: %@", error.localizedDescription), isError: true)
                 }
             }
         }
@@ -109,15 +118,15 @@ final class SettingsViewModel: ObservableObject {
 
     func testUnicode() {
         savePrinter()
-        printerStatus = L10n.t("Printing Unicode test...")
+        setPrinterStatus(L10n.t("Printing Unicode test..."))
         printer.printUnicodeTest { [weak self] result in
             Task { @MainActor in
                 guard let self else { return }
                 switch result {
                 case .success:
-                    self.printerStatus = L10n.t("Unicode test sent (58mm raster for JP/CN/KR/AR)")
+                    self.setPrinterStatus(L10n.t("Unicode test sent (58mm raster for JP/CN/KR/AR)"))
                 case .failure(let error):
-                    self.printerStatus = L10n.t("Unicode print failed: %@", error.localizedDescription)
+                    self.setPrinterStatus(L10n.t("Unicode print failed: %@", error.localizedDescription), isError: true)
                 }
             }
         }

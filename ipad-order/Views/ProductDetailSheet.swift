@@ -31,7 +31,7 @@ struct ProductDetailPopup: View {
     private var multipleSkus: Bool { skus.count > 1 }
 
     private var maxContentHeight: CGFloat {
-        max(180, min(760, UIScreen.main.bounds.height * 0.92) - 200)
+        max(180, min(760, PosWindowMetrics.bounds.height * 0.92) - 200)
     }
 
     private var isCombo: Bool { product.isCombo }
@@ -85,7 +85,7 @@ struct ProductDetailPopup: View {
                         if isLoading {
                             HStack(spacing: 8) {
                                 ProgressView().scaleEffect(0.7)
-                                Text("Loading options...").font(.system(size: 12)).foregroundColor(.posTextSecondary)
+                                Text("Loading options...").font(PosTypography.caption).foregroundColor(.posTextSecondary)
                             }
                         }
                         ForEach(groups) { group in
@@ -109,7 +109,7 @@ struct ProductDetailPopup: View {
             Divider().overlay(Color.posDivider)
             footer
         }
-        .frame(width: min(560, UIScreen.main.bounds.width - 40))
+        .frame(width: min(560, PosWindowMetrics.bounds.width - 40))
         .background(Color.posSurface)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .shadow(color: Color.black.opacity(0.18), radius: 24, x: 0, y: 10)
@@ -129,20 +129,22 @@ struct ProductDetailPopup: View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(product.nameValue)
-                    .font(.system(size: 24, weight: .bold))
+                    .font(PosTypography.largeTitle)
                     .foregroundColor(.posTextPrimary)
                 Text(subtitle)
-                    .font(.system(size: 15))
+                    .font(PosTypography.cardTitle)
                     .foregroundColor(.posTextSecondary)
             }
             Spacer()
             Button { onClose() } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(PosTypography.cardTitleBold)
                     .foregroundColor(.posTextPrimary)
                     .frame(width: 40, height: 40)
                     .background(Color.posBgLight)
                     .clipShape(Circle())
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Close")
@@ -191,7 +193,7 @@ struct ProductDetailPopup: View {
 
             if locked {
                 Text("Select a variant above to choose options")
-                    .font(.system(size: 12))
+                    .font(PosTypography.caption)
                     .foregroundColor(.posTextSecondary)
                     .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
                     .background(Color.posBgLight)
@@ -234,12 +236,12 @@ struct ProductDetailPopup: View {
     private func groupHeader(title: String, hint: String?) -> some View {
         HStack(spacing: 8) {
             Text(LocalizedStringKey(title))
-                .font(.system(size: 16, weight: .bold))
+                .font(PosTypography.subTitle)
                 .foregroundColor(.posTextPrimary)
             Spacer()
             if let hint {
                 Text(hint)
-                    .font(.system(size: 13))
+                    .font(PosTypography.label)
                     .foregroundColor(.posTextSecondary)
             }
         }
@@ -277,7 +279,7 @@ struct ProductDetailPopup: View {
 
             if locked {
                 Text("Select a variant above to choose components")
-                    .font(.system(size: 12))
+                    .font(PosTypography.caption)
                     .foregroundColor(.posTextSecondary)
                     .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
                     .background(Color.posBgLight)
@@ -318,12 +320,12 @@ struct ProductDetailPopup: View {
                         .foregroundColor(selected ? .posPrimary : .posTextSecondary.opacity(0.5))
                     VStack(alignment: .leading, spacing: 1) {
                         Text(item.displayName)
-                            .font(.system(size: 14))
+                            .font(PosTypography.body)
                             .foregroundColor(.posTextPrimary)
                             .lineLimit(1)
                         if item.extraChargeValue > 0 {
                             Text("+\(CurrencyUtils.formatRp(item.extraChargeValue))")
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(PosTypography.microBold)
                                 .foregroundColor(.posAccent)
                         }
                     }
@@ -347,7 +349,7 @@ struct ProductDetailPopup: View {
                     .accessibilityLabel(Text(L10n.t("Decrease %@", item.displayName)))
 
                     Text("\(current)")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(PosTypography.labelBold)
                         .foregroundColor(.posPrimary)
                         .frame(minWidth: 14)
 
@@ -365,7 +367,7 @@ struct ProductDetailPopup: View {
                 }
             } else if item.extraChargeValue > 0 {
                 Text("+\(CurrencyUtils.formatRp(item.extraChargeValue))")
-                    .font(.system(size: 12))
+                    .font(PosTypography.caption)
                     .foregroundColor(.posTextSecondary)
             }
         }
@@ -389,7 +391,7 @@ struct ProductDetailPopup: View {
                     TextEditor(text: $note)
                 }
             }
-                .font(.system(size: 14))
+                .font(PosTypography.body)
                 .foregroundColor(.posTextPrimary)
                 .frame(minHeight: 64)
                 .padding(8)
@@ -399,7 +401,7 @@ struct ProductDetailPopup: View {
                 .overlay(alignment: .topLeading) {
                     if note.isEmpty {
                         Text("mis. ayam jangan terlalu gosong")
-                            .font(.system(size: 14))
+                            .font(PosTypography.body)
                             .foregroundColor(.posTextSecondary.opacity(0.6))
                             .padding(.horizontal, 12).padding(.vertical, 16)
                             .allowsHitTesting(false)
@@ -417,7 +419,7 @@ struct ProductDetailPopup: View {
                     if quantity > 1 { quantity -= 1; UISelectionFeedbackGenerator().selectionChanged() }
                 } label: {
                     Image(systemName: "minus")
-                        .font(.system(size: 16, weight: .bold))
+                        .font(PosTypography.subTitle)
                         .foregroundColor(quantity > 1 ? .posTextPrimary : .posTextSecondary.opacity(0.4))
                         .frame(width: 44, height: 44)
                         .background(Color.posBgLight)
@@ -427,7 +429,7 @@ struct ProductDetailPopup: View {
                 .disabled(quantity <= 1)
 
                 Text("\(quantity)")
-                    .font(.system(size: 18, weight: .bold))
+                    .font(PosTypography.topBarTitle)
                     .foregroundColor(.posTextPrimary)
                     .frame(width: 36)
 
@@ -435,7 +437,7 @@ struct ProductDetailPopup: View {
                     quantity += 1; UISelectionFeedbackGenerator().selectionChanged()
                 } label: {
                     Image(systemName: "plus")
-                        .font(.system(size: 16, weight: .bold))
+                        .font(PosTypography.subTitle)
                         .foregroundColor(.white)
                         .frame(width: 44, height: 44)
                         .background(Color.posAccent)
@@ -450,7 +452,7 @@ struct ProductDetailPopup: View {
                 Text(canAdd
                      ? L10n.t("Add to Order · %@", CurrencyUtils.formatRp(lineTotal))
                      : L10n.t("Add to Order"))
-                    .font(.system(size: 16, weight: .bold))
+                    .font(PosTypography.subTitle)
                     .frame(maxWidth: .infinity, minHeight: 52)
             }
             .buttonStyle(PosButtonStyle(filled: true))
@@ -511,7 +513,7 @@ private struct OptionCard: View {
                         .font(.system(size: 20))
                         .foregroundColor(selected ? .posPrimary : .posTextSecondary.opacity(0.5))
                     Text(name)
-                        .font(.system(size: 14))
+                        .font(PosTypography.body)
                         .foregroundColor(.posTextPrimary)
                         .lineLimit(1)
                     Spacer(minLength: 4)
@@ -526,7 +528,7 @@ private struct OptionCard: View {
                         Image(systemName: "minus.circle.fill").foregroundColor(.posTextSecondary)
                     }.buttonStyle(.plain)
                     Text("\(quantity)")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(PosTypography.labelBold)
                         .foregroundColor(.posPrimary)
                         .frame(minWidth: 14)
                     Button(action: onIncrement) {
@@ -536,7 +538,7 @@ private struct OptionCard: View {
                 }
             } else {
                 Text(priceText)
-                    .font(.system(size: 12))
+                    .font(PosTypography.caption)
                     .foregroundColor(.posTextSecondary)
             }
         }

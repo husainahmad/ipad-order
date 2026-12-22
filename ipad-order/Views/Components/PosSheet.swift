@@ -23,44 +23,40 @@ struct PosSheet<Content: View>: View {
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            let maxH = maxAllowedHeight(screenHeight: proxy.size.height)
-
-            ScrollView(.vertical, showsIndicators: false) {
-                content
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 16)
-                    .background(
-                        GeometryReader { inner in
-                            Color.clear.preference(key: SheetHeightKey.self, value: inner.size.height)
-                        }
-                    )
-            }
-            .background(Color.white)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .shadow(color: Color.black.opacity(0.08), radius: 12, x: 0, y: 4)
-            .frame(maxHeight: maxH, alignment: .top)
-            .onPreferenceChange(SheetHeightKey.self) { h in
-                // 32 = vertical padding + safe margin, clamp to 28%...85% of screen
-                let screenH = UIScreen.main.bounds.height
-                let minH = screenH * 0.28
-                let maxOuter = screenH * 0.85
-                let ideal = h + 16 // inner padding
-                let clamped = min(max(ideal, minH), maxOuter)
-                // avoid jitter: only update when delta > 4pt
-                if abs(clamped - detentHeight) > 4 {
-                    detentHeight = clamped
-                }
+        let screenHeight = Self.activeWindowHeight
+        let minH = screenHeight * 0.28
+        let maxH = screenHeight * 0.85
+        ScrollView(.vertical, showsIndicators: false) {
+            content
+                .padding(.horizontal, PosSpacing.medium)
+                .padding(.vertical, PosSpacing.medium)
+                .background(
+                    GeometryReader { inner in
+                        Color.clear.preference(key: SheetHeightKey.self, value: inner.size.height)
+                    }
+                )
+        }
+        .background(Color.posSurface)
+        .clipShape(RoundedRectangle(cornerRadius: PosShape.cornerLarge, style: .continuous))
+        .shadow(color: Color.black.opacity(0.08), radius: 12, x: 0, y: 4)
+        .frame(maxHeight: maxH, alignment: .top)
+        .onPreferenceChange(SheetHeightKey.self) { h in
+            let ideal = h + PosSpacing.medium
+            let clamped = min(max(ideal, minH), maxH)
+            if abs(clamped - detentHeight) > 4 {
+                detentHeight = clamped
             }
         }
         .background(Color.clear)
         .posSheetDetent(height: detentHeight)
     }
 
-    private func maxAllowedHeight(screenHeight: CGFloat) -> CGFloat {
-        // Landscape: height is the constraining dimension; use 85% of physical screen height
-        // No hardcoded width; height only adapts.
-        UIScreen.main.bounds.height * 0.85
+    private static var activeWindowHeight: CGFloat {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first(where: \.isKeyWindow)?.bounds.height
+            ?? PosWindowMetrics.bounds.height
     }
 }
 
@@ -73,7 +69,7 @@ private extension View {
             // Single detent = exact content height. No .medium/.large stepping.
             self.presentationDetents([.height(height)])
                 .presentationDragIndicator(.visible)
-                .presentationCornerRadiusCompat(16)
+                .presentationCornerRadiusCompat(PosShape.cornerLarge)
                 .presentationBackgroundCompat()
         } else {
             self
@@ -156,9 +152,9 @@ extension View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 10) {
                         RoundedRectangle(cornerRadius: 8).fill(Color.posSurfaceVariant).frame(width: 50, height: 50)
-                        Text("Gula Aren").font(.system(size: 16, weight: .bold))
+                        Text("Gula Aren").font(PosTypography.subTitle)
                     }
-                    Text("Select Variant").font(.system(size: 15, weight: .bold)).foregroundColor(.posPrimary)
+                    Text("Select Variant").font(PosTypography.cardTitleBold).foregroundColor(.posPrimary)
                     ForEach(0..<2, id: \.self) { _ in
                         RoundedRectangle(cornerRadius: 12).fill(Color.white).frame(height: 36).overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.posDivider))
                     }

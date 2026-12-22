@@ -9,17 +9,19 @@ struct SettlementSheet: View {
         VStack(spacing: 14) {
             HStack(spacing: 10) {
                 Image(systemName: "banknote.fill").font(.system(size: 18)).foregroundColor(.posPrimary)
-                Text("Settlement").font(.system(size: 20, weight: .bold)).foregroundColor(.posTextPrimary)
+                Text("Settlement").font(PosTypography.screenTitle).foregroundColor(.posTextPrimary)
                 Spacer()
                 Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundColor(.posTextSecondary)
+                    Image(systemName: "xmark").font(PosTypography.labelBold).foregroundColor(.posTextSecondary)
                         .frame(width: 30, height: 30).background(Color.posBgLight).clipShape(Circle())
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }.buttonStyle(.plain)
+                .accessibilityLabel(Text(LocalizedStringKey("Close")))
             }
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 10) {
-                    Image(systemName: "doc.text").font(.system(size: 13)).foregroundColor(.posPrimary)
-                    Text("Preview").font(.system(size: 14, weight: .bold)).foregroundColor(.posPrimary)
+                    Image(systemName: "doc.text").font(PosTypography.label).foregroundColor(.posPrimary)
+                    Text("Preview").font(PosTypography.bodyBold).foregroundColor(.posPrimary)
                     Spacer()
                 }.padding(12).background(Color.posAccentSoft)
                 ScrollView {
@@ -31,7 +33,7 @@ struct SettlementSheet: View {
             .background(Color.posSurface).clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.posDivider, lineWidth: 1))
             .frame(maxHeight: .infinity)
-            if let s = printStatus { Text(s).font(.system(size: 13)).foregroundColor(.posTextSecondary) }
+            if let s = printStatus { Text(s).font(PosTypography.label).foregroundColor(.posTextSecondary) }
             HStack(spacing: 8) {
                 Button("Print") { printSettlement() }.buttonStyle(PosButtonStyle(filled: true))
                 Button("Close") { dismiss() }.buttonStyle(PosButtonStyle(filled: false))
