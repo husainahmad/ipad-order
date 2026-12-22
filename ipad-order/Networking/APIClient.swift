@@ -116,6 +116,33 @@ final class APIClient {
         return response.data ?? []
     }
 
+    func bestSellers(limit: Int = 20) async throws -> BestSellerResponse {
+        let query = [URLQueryItem(name: "limit", value: String(limit))]
+        let response: ApiResponse<BestSellerResponse> = try await send(
+            method: "GET", base: config.baseURL,
+            path: "api/v1/best-sellers", query: query)
+        guard let data = response.data else { throw ApiError.invalidResponse }
+        return data
+    }
+
+    // MARK: - Recommendations
+
+    func recommendations(_ request: RecommendationRequest) async throws -> RecommendationResponse {
+        let body = try JSONEncoder().encode(request)
+        let response: ApiResponse<RecommendationResponse> = try await send(
+            method: "POST", base: config.baseURL,
+            path: "api/v1/recommendations", body: body)
+        guard let data = response.data else { throw ApiError.invalidResponse }
+        return data
+    }
+
+    func recommendationCopy(_ request: RecommendationCopyRequest) async throws -> RecommendationCopyResponse {
+        let body = try JSONEncoder().encode(request)
+        return try await send(
+            method: "POST", base: config.baseURL,
+            path: "api/v1/ai/recommendation-copy", body: body)
+    }
+
     // MARK: - Customers
 
     /// Searches customers by free text. The service matches name, phone and email, so
@@ -174,6 +201,16 @@ final class APIClient {
         return order
     }
 
+    func appendOrderItems(_ request: OrderItemsRequest) async throws -> Order {
+        let body = try JSONEncoder().encode(request)
+        let response: ApiResponse<Order> = try await send(
+            method: "POST", base: config.baseURL, path: "api/v1/order/items", body: body)
+        guard let order = response.data else {
+            throw ApiError.invalidResponse
+        }
+        return order
+    }
+
     func payOrder(_ request: PaymentRequest) async throws -> Order {
         let body = try JSONEncoder().encode(request)
         let response: ApiResponse<Order> = try await send(
@@ -187,6 +224,89 @@ final class APIClient {
     func voidOrder(_ orderId: Int) async throws {
         let _: ApiResponse<EmptyData> = try await send(
             method: "PUT", base: config.baseURL, path: "api/v1/order/\(orderId)/void")
+    }
+
+    // MARK: - Tables
+
+    func floors(storeId: Int) async throws -> [DiningFloor] {
+        let response: ApiResponse<[DiningFloor]> = try await send(
+            method: "GET", base: config.baseURL, path: "api/v1/floor/store/\(storeId)")
+        return response.data ?? []
+    }
+
+    func tables(storeId: Int) async throws -> [DiningTable] {
+        let response: ApiResponse<[DiningTable]> = try await send(
+            method: "GET", base: config.baseURL, path: "api/v1/table/store/\(storeId)")
+        return response.data ?? []
+    }
+
+    func table(id: Int) async throws -> DiningTable {
+        let response: ApiResponse<DiningTable> = try await send(
+            method: "GET", base: config.baseURL, path: "api/v1/table/\(id)")
+        guard let table = response.data else { throw ApiError.invalidResponse }
+        return table
+    }
+
+    func updateTableStatus(id: Int, status: String,
+                           guestCount: Int? = nil, reason: String? = nil) async throws -> DiningTable {
+        let body = try JSONEncoder().encode(
+            TableStatusRequest(status: status, guestCount: guestCount, reason: reason))
+        let response: ApiResponse<DiningTable> = try await send(
+            method: "POST", base: config.baseURL, path: "api/v1/table/\(id)/status", body: body)
+        guard let table = response.data else { throw ApiError.invalidResponse }
+        return table
+    }
+
+    func updateTableLayouts(_ layouts: [TableLayoutRequest]) async throws {
+        let body = try JSONEncoder().encode(layouts)
+        let _: ApiResponse<Int> = try await send(
+            method: "PUT", base: config.baseURL, path: "api/v1/table/layout", body: body)
+    }
+
+    // MARK: - Table orders
+
+    func tableOrders(tableNumber: String) async throws -> TableOrdersResponse {
+        let response: ApiResponse<TableOrdersResponse> = try await send(
+            method: "GET", base: config.baseURL, path: "api/v1/order/table/\(tableNumber)")
+        guard let data = response.data else { throw ApiError.invalidResponse }
+        return data
+    }
+
+    func payTableOrders(_ request: TablePaymentRequest) async throws -> [Order] {
+        let body = try JSONEncoder().encode(request)
+        let response: ApiResponse<[Order]> = try await send(
+            method: "PUT", base: config.baseURL, path: "api/v1/order/table/pay", body: body)
+        return response.data ?? []
+    }
+
+    func applyTableDiscount(_ request: TableDiscountRequest) async throws -> [Order] {
+        let body = try JSONEncoder().encode(request)
+        let response: ApiResponse<[Order]> = try await send(
+            method: "POST", base: config.baseURL, path: "api/v1/order/table/discount", body: body)
+        return response.data ?? []
+    }
+
+    func mergeTables(sourceTableNumber: String, targetTableNumber: String) async throws -> TableMergeGroup {
+        let body = try JSONEncoder().encode(
+            TableMergeRequest(sourceTableNumber: sourceTableNumber, targetTableNumber: targetTableNumber))
+        let response: ApiResponse<TableMergeGroup> = try await send(
+            method: "POST", base: config.baseURL, path: "api/v1/order/table/merge", body: body)
+        guard let data = response.data else { throw ApiError.invalidResponse }
+        return data
+    }
+
+    func unmergeTable(tableNumber: String) async throws -> TableMergeGroup {
+        let body = try JSONEncoder().encode(TableUnmergeRequest(tableNumber: tableNumber))
+        let response: ApiResponse<TableMergeGroup> = try await send(
+            method: "POST", base: config.baseURL, path: "api/v1/order/table/unmerge", body: body)
+        guard let data = response.data else { throw ApiError.invalidResponse }
+        return data
+    }
+
+    func mergeGroups() async throws -> [TableMergeGroup] {
+        let response: ApiResponse<[TableMergeGroup]> = try await send(
+            method: "GET", base: config.baseURL, path: "api/v1/order/table/merges")
+        return response.data ?? []
     }
 
     // MARK: - Reports

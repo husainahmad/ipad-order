@@ -26,6 +26,21 @@ struct ValidateDeviceModeUseCaseTests {
         }
     }
 
+    @Test func tableOrderIsAcceptedAndSaved() async throws {
+        let store = InMemoryDeviceModeStore()
+        let useCase = ValidateDeviceModeUseCase(
+            deviceRepository: StubDeviceRepository(configuration: try configuration("TABLE_ORDER")),
+            deviceModeStore: store)
+
+        let result = try await useCase.execute(address: "TABLE-01")
+
+        #expect(store.mode == "TABLE_ORDER")
+        guard case .tableOrder = result else {
+            Issue.record("Expected table order")
+            return
+        }
+    }
+
     @Test func unsupportedModeIsReportedAndSaved() async throws {
         let store = InMemoryDeviceModeStore()
         let useCase = ValidateDeviceModeUseCase(

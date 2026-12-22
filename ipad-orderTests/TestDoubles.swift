@@ -35,6 +35,10 @@ struct StubOrderRepository: OrderRepository {
         throw StubError.failed
     }
 
+    func appendOrderItems(_ request: OrderItemsRequest) async throws -> Order {
+        throw StubError.failed
+    }
+
     func payOrder(_ request: PaymentRequest) async throws -> Order {
         throw StubError.failed
     }
@@ -44,6 +48,30 @@ struct StubOrderRepository: OrderRepository {
     }
 
     func settlement(start: String, end: String) async throws -> Settlement {
+        throw StubError.failed
+    }
+
+    func tableOrders(tableNumber: String) async throws -> TableOrdersResponse {
+        throw StubError.failed
+    }
+
+    func payTableOrders(_ request: TablePaymentRequest) async throws -> [Order] {
+        throw StubError.failed
+    }
+
+    func applyTableDiscount(_ request: TableDiscountRequest) async throws -> [Order] {
+        throw StubError.failed
+    }
+
+    func mergeTables(sourceTableNumber: String, targetTableNumber: String) async throws -> TableMergeGroup {
+        throw StubError.failed
+    }
+
+    func unmergeTable(tableNumber: String) async throws -> TableMergeGroup {
+        throw StubError.failed
+    }
+
+    func mergeGroups() async throws -> [TableMergeGroup] {
         throw StubError.failed
     }
 }
@@ -81,6 +109,10 @@ final class RecordingOrderRepository: OrderRepository {
         throw StubError.failed
     }
 
+    func appendOrderItems(_ request: OrderItemsRequest) async throws -> Order {
+        throw StubError.failed
+    }
+
     func payOrder(_ request: PaymentRequest) async throws -> Order {
         paymentRequests.append(request)
         if let payError { throw payError }
@@ -93,6 +125,30 @@ final class RecordingOrderRepository: OrderRepository {
     }
 
     func settlement(start: String, end: String) async throws -> Settlement {
+        throw StubError.failed
+    }
+
+    func tableOrders(tableNumber: String) async throws -> TableOrdersResponse {
+        throw StubError.failed
+    }
+
+    func payTableOrders(_ request: TablePaymentRequest) async throws -> [Order] {
+        throw StubError.failed
+    }
+
+    func applyTableDiscount(_ request: TableDiscountRequest) async throws -> [Order] {
+        throw StubError.failed
+    }
+
+    func mergeTables(sourceTableNumber: String, targetTableNumber: String) async throws -> TableMergeGroup {
+        throw StubError.failed
+    }
+
+    func unmergeTable(tableNumber: String) async throws -> TableMergeGroup {
+        throw StubError.failed
+    }
+
+    func mergeGroups() async throws -> [TableMergeGroup] {
         throw StubError.failed
     }
 }

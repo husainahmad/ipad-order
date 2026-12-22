@@ -24,6 +24,8 @@ final class OrderTab: ObservableObject, Identifiable {
     @Published var loadingMoreProducts = false
     @Published var error: String?
     @Published var confirmedOrder: Order?
+    @Published var suggestions: [UpsellSuggestion] = []
+    @Published var dismissedSuggestionIds: Set<Int> = []
     @Published private(set) var idempotencyKey: String
 
     init(id: Int, label: String) {
@@ -100,21 +102,28 @@ final class OrderFormViewModel: ObservableObject {
     /// the option picker, so they are resolved once on first tap and reused.
     @Published private(set) var customizationsByProductId: [Int: [ProductCustomization]] = [:]
     @Published private(set) var loadingCustomizationProductId: Int?
+    @Published private(set) var bestSellerIds: Set<Int> = []
 
     private var sequence = 0
     private let draftStore: OrderDraftStoring
     private let usernameProvider: () -> String
     private let orderRepository: OrderRepository
     private let menuRepository: MenuRepositoryProtocol
+    private let recommendationRepository: RecommendationRepositoryProtocol
+    private var recommendationTasks: [Int: Task<Void, Never>] = [:]
+    private var recommendationGeneration: [Int: Int] = [:]
+    private var bestSellersLoaded = false
 
     init(draftStore: OrderDraftStoring,
          usernameProvider: @escaping () -> String,
          orderRepository: OrderRepository,
-         menuRepository: MenuRepositoryProtocol) {
+         menuRepository: MenuRepositoryProtocol,
+         recommendationRepository: RecommendationRepositoryProtocol) {
         self.draftStore = draftStore
         self.usernameProvider = usernameProvider
         self.orderRepository = orderRepository
         self.menuRepository = menuRepository
+        self.recommendationRepository = recommendationRepository
     }
 
     var activeTab: OrderTab? {
@@ -199,6 +208,10 @@ final class OrderFormViewModel: ObservableObject {
 
     /// Returns true when the product must go through the option picker.
     func handleProductTap(_ product: Product, in tab: OrderTab) async -> Bool {
+        // A combo always needs its components picked, even with a single SKU and
+        // no customizations, because the menu service rejects a combo with a
+        // required group left empty.
+        if product.isCombo { return true }
         let skus = product.skus ?? []
         let groups: [ProductCustomization]
         if let cached = customizationsByProductId[product.id] {
@@ -271,6 +284,7 @@ final class OrderFormViewModel: ObservableObject {
         }
         invalidatePendingOrder(tab)
         persistDrafts()
+        scheduleRecommendations(for: tab)
     }
 
     /// Binds a registered customer to the order. The name travels with the id so a
@@ -281,6 +295,7 @@ final class OrderFormViewModel: ObservableObject {
         tab.customer = customer.nameValue.isEmpty ? customer.phoneValue : customer.nameValue
         invalidatePendingOrder(tab)
         persistDrafts()
+        scheduleRecommendations(for: tab)
     }
 
     /// Returns the order to a walk-in: no id, no name.
@@ -290,6 +305,7 @@ final class OrderFormViewModel: ObservableObject {
         tab.customer = ""
         invalidatePendingOrder(tab)
         persistDrafts()
+        scheduleRecommendations(for: tab)
     }
 
     func setDiscount(_ value: String) {
@@ -335,18 +351,23 @@ final class OrderFormViewModel: ObservableObject {
     }
 
     func addToCart(product: Product, sku: Sku, customizations: [SelectedCustomization] = [],
+                   comboSelections: [SelectedComboComponent] = [],
                    quantity: Int = 1, remark: String? = nil) {
         guard let tab = activeTab else { return }
         addToCart(product: product, sku: sku, customizations: customizations,
+                  comboSelections: comboSelections,
                   quantity: quantity, remark: remark, to: tab)
     }
 
     private func addToCart(product: Product, sku: Sku, customizations: [SelectedCustomization],
+                           comboSelections: [SelectedComboComponent] = [],
                            quantity: Int, remark: String?, to tab: OrderTab) {
         let qty = max(1, quantity)
         let note = normalizedRemark(remark)
         let key = CartItem.lineKey(productId: product.id, skuId: sku.id,
-                                   optionIds: customizations.flatOptionIds, remark: note)
+                                   optionIds: customizations.flatOptionIds,
+                                   comboKeys: comboSelections.comboKeys,
+                                   remark: note)
         if let index = tab.items.firstIndex(where: { $0.lineKey == key }) {
             tab.items[index].addQuantity(qty)
         } else {
@@ -358,10 +379,12 @@ final class OrderFormViewModel: ObservableObject {
                                       price: sku.price,
                                       quantity: qty,
                                       customizations: customizations,
+                                      comboSelections: comboSelections,
                                       remark: note))
         }
         invalidatePendingOrder(tab)
         persistDrafts()
+        scheduleRecommendations(for: tab)
     }
 
     /// Trims a kitchen note and treats whitespace-only input as no note, so the
@@ -378,6 +401,7 @@ final class OrderFormViewModel: ObservableObject {
         tab.items[index].addQuantity(1)
         invalidatePendingOrder(tab)
         persistDrafts()
+        scheduleRecommendations(for: tab)
     }
 
     func decrement(lineKey: String) {
@@ -397,6 +421,115 @@ final class OrderFormViewModel: ObservableObject {
         tab.items.remove(at: index)
         invalidatePendingOrder(tab)
         persistDrafts()
+        scheduleRecommendations(for: tab)
+    }
+
+    // MARK: - Best sellers
+
+    func loadBestSellersIfNeeded() async {
+        guard !bestSellersLoaded else { return }
+        bestSellersLoaded = true
+        do {
+            let response = try await recommendationRepository.bestSellers(limit: 20)
+            bestSellerIds = Set(response.products.map(\.productId))
+        } catch {
+            bestSellersLoaded = false
+        }
+    }
+
+    // MARK: - Recommendations
+
+    func dismissSuggestion(_ suggestion: UpsellSuggestion, in tab: OrderTab) {
+        tab.dismissedSuggestionIds.insert(suggestion.productId)
+        tab.suggestions.removeAll { $0.productId == suggestion.productId }
+    }
+
+    func addSuggestion(_ suggestion: UpsellSuggestion, to tab: OrderTab) {
+        let key = CartItem.lineKey(productId: suggestion.productId, skuId: suggestion.skuId,
+                                   optionIds: [], remark: nil)
+        if let index = tab.items.firstIndex(where: { $0.lineKey == key }) {
+            tab.items[index].addQuantity(1)
+        } else {
+            tab.items.append(CartItem(productId: suggestion.productId,
+                                      productName: suggestion.name,
+                                      categoryId: suggestion.categoryId ?? 0,
+                                      skuId: suggestion.skuId,
+                                      skuName: suggestion.skuName ?? "",
+                                      price: suggestion.price,
+                                      quantity: 1,
+                                      customizations: [],
+                                      remark: nil))
+        }
+        tab.dismissedSuggestionIds.insert(suggestion.productId)
+        tab.suggestions.removeAll { $0.productId == suggestion.productId }
+        invalidatePendingOrder(tab)
+        persistDrafts()
+        scheduleRecommendations(for: tab)
+    }
+
+    func requestRecommendations(for tab: OrderTab) {
+        scheduleRecommendations(for: tab)
+    }
+
+    private func scheduleRecommendations(for tab: OrderTab) {
+        recommendationTasks[tab.id]?.cancel()
+        let generation = (recommendationGeneration[tab.id] ?? 0) + 1
+        recommendationGeneration[tab.id] = generation
+        recommendationTasks[tab.id] = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard !Task.isCancelled, let self else { return }
+            await self.loadRecommendations(for: tab, generation: generation)
+        }
+    }
+
+    private func loadRecommendations(for tab: OrderTab, generation: Int) async {
+        guard !tab.items.isEmpty else {
+            tab.suggestions = []
+            return
+        }
+        let customerId = tab.linkedCustomer(typedName: tab.customer)?.id
+        let items = tab.items.map {
+            RecommendationItem(productId: $0.productId, categoryId: $0.categoryId,
+                               skuId: $0.skuId, quantity: $0.quantity)
+        }
+        let request = RecommendationRequest(customerId: customerId, orderType: nil,
+                                            language: AppLanguage.resolvedCode, limit: 3,
+                                            items: items)
+        do {
+            let response = try await recommendationRepository.suggestions(request)
+            guard generation == recommendationGeneration[tab.id] else { return }
+            tab.suggestions = response.suggestions.filter {
+                !tab.dismissedSuggestionIds.contains($0.productId)
+            }
+            await loadSuggestionCopy(for: tab, generation: generation)
+        } catch {
+            guard generation == recommendationGeneration[tab.id] else { return }
+            tab.suggestions = []
+        }
+    }
+
+    private func loadSuggestionCopy(for tab: OrderTab, generation: Int) async {
+        guard !tab.suggestions.isEmpty else { return }
+        let candidates = tab.suggestions.map {
+            RecommendationCopyRequest.Candidate(productId: $0.productId,
+                                                name: $0.name, reason: $0.reason)
+        }
+        let request = RecommendationCopyRequest(language: AppLanguage.resolvedCode,
+                                                cartNames: tab.items.map(\.productName),
+                                                maxCharacters: 60,
+                                                candidates: candidates)
+        do {
+            let response = try await recommendationRepository.copy(request)
+            guard generation == recommendationGeneration[tab.id] else { return }
+            let byId = Dictionary(uniqueKeysWithValues: response.copies.map { ($0.productId, $0.copy) })
+            for index in tab.suggestions.indices {
+                if let copy = byId[tab.suggestions[index].productId] {
+                    tab.suggestions[index].copy = copy
+                }
+            }
+        } catch {
+            // Template copy stays visible.
+        }
     }
 
     /// Called whenever any order-affecting input changes. Clears the known
@@ -445,6 +578,11 @@ final class OrderFormViewModel: ObservableObject {
         confirmedOrder = nil
         customizationsByProductId = [:]
         loadingCustomizationProductId = nil
+        bestSellerIds = []
+        bestSellersLoaded = false
+        recommendationTasks.values.forEach { $0.cancel() }
+        recommendationTasks.removeAll()
+        recommendationGeneration.removeAll()
         draftError = nil
         sequence = 0
     }
@@ -483,38 +621,9 @@ final class OrderFormViewModel: ObservableObject {
     /// Groups cart lines by product and line note. The order service stores the
     /// note on `order_details`, one row per group, so two SKUs of the same product
     /// with different notes must travel as two groups or one note would be lost.
-    private struct OrderLineGroupKey: Hashable {
-        let productId: Int
-        let remark: String?
-    }
-
     private func buildRequest(tab: OrderTab, customerName: String,
                               discount: String, remark: String) -> OrderRequest {
-        var grouped: [OrderLineGroupKey: [CartItem]] = [:]
-        for item in tab.items {
-            let key = OrderLineGroupKey(productId: item.productId, remark: item.remark)
-            grouped[key, default: []].append(item)
-        }
-        let sortedGroups = grouped.values.sorted {
-            let left = ($0.first?.productName ?? "", $0.first?.remark ?? "")
-            let right = ($1.first?.productName ?? "", $1.first?.remark ?? "")
-            return left < right
-        }
-        var details: [OrderDetailRequest] = []
-        for group in sortedGroups {
-            guard let first = group.first else { continue }
-            let skus = group.map {
-                OrderDetailSkuRequest(skuId: $0.skuId,
-                                      skuName: $0.skuName,
-                                      quantity: $0.quantity,
-                                      customizations: $0.customizationRequests)
-            }
-            details.append(OrderDetailRequest(productId: first.productId,
-                                              productName: first.productName,
-                                              categoryId: first.categoryId,
-                                              orderDetailSkus: skus,
-                                              remark: first.remark))
-        }
+        let details = OrderRequestBuilder.buildDetails(items: tab.items)
         // Only a customer whose identity still matches the till input counts as
         // linked. The cashier may have renamed the order after picking someone;
         // sending the stale id then would credit the sale to the wrong person.

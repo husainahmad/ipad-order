@@ -34,6 +34,14 @@ struct CartRow: View {
                         .truncationMode(.tail)
                 }
 
+                if !item.comboSelections.isEmpty {
+                    Text(item.comboSelections.displaySummary)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundColor(.posAccent)
+                        .lineLimit(2)
+                        .truncationMode(.tail)
+                }
+
                 if let remark = item.remark?.trimmingCharacters(in: .whitespacesAndNewlines),
                    !remark.isEmpty {
                     Text("Note: \(remark)")

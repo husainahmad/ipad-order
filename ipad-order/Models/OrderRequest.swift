@@ -33,13 +33,33 @@ struct OrderDetailSkuRequest: Codable {
     let skuName: String
     let quantity: Int
     let customizations: [OrderCustomizationGroupRequest]
+    let comboSelections: [OrderComboGroupRequest]
 
     init(skuId: Int, skuName: String, quantity: Int,
-         customizations: [OrderCustomizationGroupRequest] = []) {
+         customizations: [OrderCustomizationGroupRequest] = [],
+         comboSelections: [OrderComboGroupRequest] = []) {
         self.skuId = skuId
         self.skuName = skuName
         self.quantity = quantity
         self.customizations = customizations
+        self.comboSelections = comboSelections
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case skuId, skuName, quantity, customizations, comboSelections
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(skuId, forKey: .skuId)
+        try container.encode(skuName, forKey: .skuName)
+        try container.encode(quantity, forKey: .quantity)
+        try container.encode(customizations, forKey: .customizations)
+        // Older order-service builds do not know comboSelections; a simple line
+        // should stay byte-for-byte what it always sent.
+        if !comboSelections.isEmpty {
+            try container.encode(comboSelections, forKey: .comboSelections)
+        }
     }
 }
 
@@ -64,6 +84,8 @@ struct OrderDetailRequest: Codable {
 }
 
 struct OrderRequest: Codable {
+    let tableId: Int?
+    let tableNumber: String?
     let storeServiceTypesId: Int
     let customerName: String
     /// The customer service's id, or `-1` for a walk-in. The order service stores
@@ -83,7 +105,11 @@ struct OrderRequest: Codable {
          customerPhone: String = "",
          remark: String,
          orderDetails: [OrderDetailRequest],
-         discount: String) {
+         discount: String,
+         tableId: Int? = nil,
+         tableNumber: String? = nil) {
+        self.tableId = tableId
+        self.tableNumber = tableNumber
         self.storeServiceTypesId = storeServiceTypesId
         self.customerName = customerName
         self.customerId = customerId

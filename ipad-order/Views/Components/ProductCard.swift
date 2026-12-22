@@ -2,8 +2,9 @@ import SwiftUI
 
 struct ProductCard: View {
     let product: Product
+    let isBestSeller: Bool
     let action: () -> Void
-    private var isSoldOut: Bool { (product.skus ?? []).isEmpty }
+    private var isSoldOut: Bool { !product.isOrderable }
 
     var body: some View {
         Button(action: action) {
@@ -54,6 +55,23 @@ struct ProductCard: View {
                 )
                 .shadow(color: Color.black.opacity(0.06), radius: 6, x: 0, y: 2)
                 .opacity(isSoldOut ? 0.72 : 1)
+                .overlay(alignment: .topLeading) {
+                    if isBestSeller && !isSoldOut {
+                        HStack(spacing: 3) {
+                            Image(systemName: "flame.fill")
+                                .font(.system(size: 8, weight: .bold))
+                            Text("Best Seller")
+                                .font(.system(size: 9, weight: .bold))
+                        }
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
+                        .background(Color.posAccent)
+                        .clipShape(Capsule())
+                        .shadow(color: Color.black.opacity(0.15), radius: 3, x: 0, y: 1)
+                        .padding(6)
+                    }
+                }
 
                 if !isSoldOut {
                     Image(systemName: "plus")

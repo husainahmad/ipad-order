@@ -36,7 +36,7 @@ struct ProductTapTests {
         OrderFormViewModel(draftStore: InMemoryOrderDraftStore(),
                            usernameProvider: { "ada" },
                            orderRepository: StubOrderRepository(),
-                           menuRepository: menu)
+                           menuRepository: menu, recommendationRepository: TestRecommendationRepository())
     }
 
     @Test func singleSkuWithRequiredOptionsOpensThePickerInsteadOfAdding() async {

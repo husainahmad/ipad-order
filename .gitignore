@@ -62,3 +62,8 @@ fastlane/report.xml
 fastlane/Preview.html
 fastlane/screenshots/**/*.png
 fastlane/test_output
+
+# Local agent/editor config
+.opencode/
+.claude/
+.agents/

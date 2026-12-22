@@ -24,8 +24,20 @@ struct OrderFormView: View {
 
             if let product = selectedProduct {
                 Color.black.opacity(0.45).ignoresSafeArea().transition(.opacity)
-                ProductDetailPopup(product: product) { selectedProduct = nil }
-                    .environmentObject(formVM)
+                ProductDetailPopup(product: product,
+                                   groups: formVM.customizations(for: product.id),
+                                   isLoading: formVM.loadingCustomizationProductId == product.id,
+                                   onLoad: {
+                                       if !product.isCombo {
+                                           _ = await formVM.loadCustomizations(productId: product.id)
+                                       }
+                                   },
+                                   onAdd: { product, sku, customizations, comboSelections, quantity, remark in
+                                       formVM.addToCart(product: product, sku: sku,
+                                                        customizations: customizations,
+                                                        comboSelections: comboSelections,
+                                                        quantity: quantity, remark: remark)
+                                   }) { selectedProduct = nil }
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
                     .zIndex(1)
             }
@@ -70,7 +82,11 @@ struct OrderFormView: View {
         .animation(.easeOut(duration: 0.2), value: showConfirm)
         .animation(.easeOut(duration: 0.2), value: showSummary)
         .animation(.easeOut(duration: 0.2), value: showCustomerPicker)
-        .task { await formVM.loadCategories(for: tab) }
+        .task {
+            await formVM.loadCategories(for: tab)
+            await formVM.loadBestSellersIfNeeded()
+            formVM.requestRecommendations(for: tab)
+        }
         .onChange(of: tab.error) { message in
             if let message, !message.isEmpty {
                 toastManager.show(message, style: .error)
@@ -153,7 +169,8 @@ struct OrderFormView: View {
                 ScrollView {
                     LazyVGrid(columns: columns, spacing: 10) {
                         ForEach(tab.products) { product in
-                            ProductCard(product: product) {
+                            ProductCard(product: product,
+                                        isBestSeller: formVM.bestSellerIds.contains(product.id)) {
                                 Task {
                                     if await formVM.handleProductTap(product, in: tab) {
                                         selectedProduct = product
@@ -265,11 +282,99 @@ struct OrderFormView: View {
                 }
             }
 
+            upsellSection
             orderDetailsPanel
             totalsPanel
         }
         .background(Color.posBgLight)
         .frame(width: 320)
+    }
+
+    // MARK: - Upsell suggestions
+
+    private var upsellSection: some View {
+        Group {
+            if !tab.suggestions.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundColor(.posAccent)
+                        Text("Suggested for this order")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundColor(.posTextSecondary)
+                        Spacer()
+                    }
+
+                    ForEach(tab.suggestions) { suggestion in
+                        HStack(spacing: 8) {
+                            AsyncImage(url: URL(string: suggestion.imageUrl ?? "")) { image in
+                                image.resizable().scaledToFill()
+                            } placeholder: {
+                                ZStack {
+                                    Color.posSurfaceVariant
+                                    Image(systemName: "cup.and.saucer")
+                                        .font(.system(size: 14))
+                                        .foregroundColor(.posAccent.opacity(0.5))
+                                }
+                            }
+                            .frame(width: 36, height: 36)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .background(Color.posSurfaceVariant)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(suggestion.name)
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundColor(.posTextPrimary)
+                                    .lineLimit(1)
+                                Text(suggestion.displayCopy)
+                                    .font(.system(size: 10))
+                                    .foregroundColor(.posTextSecondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer(minLength: 4)
+                            Text(CurrencyUtils.formatRp(suggestion.price))
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundColor(.posAccent)
+                            Button {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                formVM.addSuggestion(suggestion, to: tab)
+                            } label: {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundColor(.white)
+                                    .frame(width: 26, height: 26)
+                                    .background(Color.posAccent)
+                                    .clipShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text(L10n.t("Add %@", suggestion.name)))
+                            Button {
+                                formVM.dismissSuggestion(suggestion, in: tab)
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundColor(.posTextSecondary)
+                                    .frame(width: 20, height: 20)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text("Dismiss suggestion"))
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+                        .background(Color.posRowEven)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10)
+                            .stroke(Color.posDivider, lineWidth: 1))
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(Color.posBgLight)
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+        }
     }
 
     // MARK: - Collapsible order details panel

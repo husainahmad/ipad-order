@@ -16,6 +16,7 @@ final class SettingsViewModel: ObservableObject {
     @Published var printerType: String
     @Published var printerAddress: String
     @Published var printerPort: String
+    @Published var serverScheme: String
     @Published var printerStatus = ""
 
     var username: String { tokenStore.username }
@@ -33,6 +34,7 @@ final class SettingsViewModel: ObservableObject {
         self.deviceAddress = deviceAddressStore.address
         self.serverHost = appConfig.host
         self.serverPort = String(appConfig.port)
+        self.serverScheme = appConfig.scheme
         self.printerType = PrinterManager.type
         self.printerAddress = PrinterManager.address
         self.printerPort = String(PrinterManager.port)
@@ -42,11 +44,19 @@ final class SettingsViewModel: ObservableObject {
         deviceAddress = deviceAddressStore.address
     }
 
-    func saveServer() {
-        let port = Int(serverPort) ?? 8080
-        appConfig.save(host: serverHost, port: port)
+    func refreshServer() {
         serverHost = appConfig.host
         serverPort = String(appConfig.port)
+        serverScheme = appConfig.scheme
+    }
+
+    func saveServer() {
+        let portText = serverPort.trimmingCharacters(in: .whitespacesAndNewlines)
+        let port = Int(portText) ?? (serverScheme == "https" ? 443 : 8080)
+        appConfig.save(host: serverHost, port: port, scheme: serverScheme)
+        serverHost = appConfig.host
+        serverPort = String(appConfig.port)
+        serverScheme = appConfig.scheme
         serverStatus = L10n.t("Saved. Server: %@", appConfig.baseURL)
     }
 

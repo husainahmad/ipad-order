@@ -21,7 +21,7 @@ struct OrderDraftStoreTests {
         let store = InMemoryOrderDraftStore()
         let vm = OrderFormViewModel(draftStore: store, usernameProvider: { "ada" },
                            orderRepository: StubOrderRepository(),
-                           menuRepository: StubMenuRepository())
+                           menuRepository: StubMenuRepository(), recommendationRepository: TestRecommendationRepository())
 
         _ = vm.createNewTab()
 
@@ -34,7 +34,7 @@ struct OrderDraftStoreTests {
         store.drafts["ada"] = [draft(id: 4), draft(id: 7)]
         let vm = OrderFormViewModel(draftStore: store, usernameProvider: { "ada" },
                            orderRepository: StubOrderRepository(),
-                           menuRepository: StubMenuRepository())
+                           menuRepository: StubMenuRepository(), recommendationRepository: TestRecommendationRepository())
 
         vm.restoreDrafts()
 
@@ -48,7 +48,7 @@ struct OrderDraftStoreTests {
         store.drafts["ada"] = [draft(id: 1)]
         let vm = OrderFormViewModel(draftStore: store, usernameProvider: { "budi" },
                            orderRepository: StubOrderRepository(),
-                           menuRepository: StubMenuRepository())
+                           menuRepository: StubMenuRepository(), recommendationRepository: TestRecommendationRepository())
 
         vm.restoreDrafts()
 
@@ -60,7 +60,7 @@ struct OrderDraftStoreTests {
         store.loadError = DraftTestError.unreadable
         let vm = OrderFormViewModel(draftStore: store, usernameProvider: { "ada" },
                            orderRepository: StubOrderRepository(),
-                           menuRepository: StubMenuRepository())
+                           menuRepository: StubMenuRepository(), recommendationRepository: TestRecommendationRepository())
 
         vm.restoreDrafts()
 
@@ -72,7 +72,7 @@ struct OrderDraftStoreTests {
         store.saveError = DraftTestError.unwritable
         let vm = OrderFormViewModel(draftStore: store, usernameProvider: { "ada" },
                            orderRepository: StubOrderRepository(),
-                           menuRepository: StubMenuRepository())
+                           menuRepository: StubMenuRepository(), recommendationRepository: TestRecommendationRepository())
 
         _ = vm.createNewTab()
 
@@ -84,7 +84,7 @@ struct OrderDraftStoreTests {
         store.drafts["ada"] = [draft(id: 1)]
         let vm = OrderFormViewModel(draftStore: store, usernameProvider: { "ada" },
                            orderRepository: StubOrderRepository(),
-                           menuRepository: StubMenuRepository())
+                           menuRepository: StubMenuRepository(), recommendationRepository: TestRecommendationRepository())
 
         _ = vm.createNewTab()
         vm.restoreDrafts()

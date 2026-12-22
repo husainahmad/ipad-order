@@ -8,6 +8,7 @@ final class LoginViewModel: ObservableObject {
     @Published var error: String?
     @Published var needsDeviceAddress = false
     @Published var unsupportedMode: String?
+    @Published private(set) var validatedMode: DeviceMode?
 
     private let authRepository: AuthRepository
     private let tokenStore: TokenStoring
@@ -36,6 +37,7 @@ final class LoginViewModel: ObservableObject {
         error = nil
         needsDeviceAddress = false
         unsupportedMode = nil
+        validatedMode = nil
         loading = true
         defer { loading = false }
 
@@ -61,6 +63,11 @@ final class LoginViewModel: ObservableObject {
                 switch try await validateDeviceMode.execute(address: address) {
                 case .quickOrder:
                     clearCache()
+                    validatedMode = .quickOrder
+                    return true
+                case .tableOrder:
+                    clearCache()
+                    validatedMode = .tableOrder
                     return true
                 case .unsupported(let displayMode):
                     tokenStore.clearTokens()

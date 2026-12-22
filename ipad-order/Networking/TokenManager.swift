@@ -25,6 +25,7 @@ enum TokenManager {
     }
 
     static var username: String { defaults.string(forKey: keyUsername) ?? "" }
+    static var storeId: Int { defaults.integer(forKey: keyStoreId) }
     static var storeName: String { defaults.string(forKey: keyStoreName) ?? "" }
     static var chainName: String { defaults.string(forKey: keyChainName) ?? "" }
     static var brandName: String { defaults.string(forKey: keyBrandName) ?? "" }
@@ -54,6 +55,7 @@ enum TokenManager {
         defaults.set("", forKey: keyAccess)
         defaults.set("", forKey: keyRefresh)
         defaults.set("", forKey: keyUsername)
+        defaults.removeObject(forKey: keyStoreId)
         defaults.set("", forKey: keyStoreName)
         defaults.set("", forKey: keyChainName)
         defaults.set("", forKey: keyBrandName)

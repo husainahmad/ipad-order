@@ -9,6 +9,8 @@ struct CartItem: Identifiable, Hashable, Codable {
     let price: Double
     var quantity: Int
     var customizations: [SelectedCustomization] = []
+    /// Combo components picked for this line when the product is a combo bundle.
+    var comboSelections: [SelectedComboComponent] = []
     /// Kitchen instruction for this line. Two lines of the same product, SKU and
     /// options with different notes are different lines: "no onion" and "extra
     /// onion" are not the same instruction, and merging them would print one note
@@ -22,7 +24,24 @@ struct CartItem: Identifiable, Hashable, Codable {
 
     var lineKey: String {
         Self.lineKey(productId: productId, skuId: skuId,
-                     optionIds: customizationOptionIds, remark: remark)
+                     optionIds: customizationOptionIds,
+                     comboKeys: comboSelections.comboKeys,
+                     remark: remark)
+    }
+
+    var isCombo: Bool { !comboSelections.isEmpty }
+
+    /// The chosen combo components grouped by their group, in the order service's
+    /// request shape. Only ids and quantities travel; names and extra charges are
+    /// resolved from the catalogue.
+    var comboRequests: [OrderComboGroupRequest] {
+        comboSelections.comboRequests
+    }
+
+    /// Display-only estimate of the combo extra charge for one unit. The order
+    /// service re-resolves the real amount from the catalogue.
+    var comboExtraCharge: Double {
+        comboSelections.reduce(0) { $0 + $1.lineExtra }
     }
 
     /// Sorted, with each choice repeated once per unit, so that picking the same
@@ -53,11 +72,15 @@ struct CartItem: Identifiable, Hashable, Codable {
     }
 
     static func lineKey(productId: Int, skuId: Int, optionIds: [Int],
+                        comboKeys: [String] = [],
                         remark: String? = nil) -> String {
         let options = optionIds.sorted().map(String.init)
-        let base = options.isEmpty
+        var base = options.isEmpty
             ? "\(productId)-\(skuId)"
             : "\(productId)-\(skuId)-\(options.joined(separator: "_"))"
+        if !comboKeys.isEmpty {
+            base += "|c:\(comboKeys.sorted().joined(separator: "_"))"
+        }
         let note = (remark ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return note.isEmpty ? base : "\(base)|r:\(note)"
     }
@@ -70,7 +93,7 @@ struct CartItem: Identifiable, Hashable, Codable {
         customizations.reduce(0) { $0 + $1.price * Double(max(1, $1.quantity)) }
     }
 
-    var unitPrice: Double { price + unitSurcharge }
+    var unitPrice: Double { price + unitSurcharge + comboExtraCharge }
 
     var lineTotal: Double { unitPrice * Double(quantity) }
 

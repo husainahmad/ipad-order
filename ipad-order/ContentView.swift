@@ -13,7 +13,8 @@ struct ContentView: View {
     @MainActor
     init(container: DependencyContainer) {
         self.container = container
-        _session = StateObject(wrappedValue: AppSession(tokenStore: container.tokenStore))
+        _session = StateObject(wrappedValue: AppSession(tokenStore: container.tokenStore,
+                                                        deviceModeStore: container.deviceModeStore))
         _orderFormVM = StateObject(wrappedValue: container.makeOrderFormViewModel())
         _ordersVM = StateObject(wrappedValue: container.makeOrdersViewModel())
     }
@@ -25,11 +26,17 @@ struct ContentView: View {
                     .environmentObject(session)
                     .environmentObject(themeManager)
             } else if session.isLoggedIn {
-                OrderPagerView()
-                    .environmentObject(orderFormVM)
-                    .environmentObject(ordersVM)
-                    .environmentObject(session)
-                    .environmentObject(themeManager)
+                if session.activeMode == .tableOrder {
+                    TableFlowView(container: container)
+                        .environmentObject(session)
+                        .environmentObject(themeManager)
+                } else {
+                    OrderPagerView()
+                        .environmentObject(orderFormVM)
+                        .environmentObject(ordersVM)
+                        .environmentObject(session)
+                        .environmentObject(themeManager)
+                }
             } else {
                 LoginView(container: container)
                     .environmentObject(session)
@@ -46,12 +53,12 @@ struct ContentView: View {
         .environment(\.dependencies, container)
         .onAppear {
             // Already signed in at launch: bring back the open orders left on disk.
-            if session.isLoggedIn { orderFormVM.restoreDrafts() }
+            if session.isLoggedIn && session.activeMode != .tableOrder { orderFormVM.restoreDrafts() }
         }
         .onChange(of: session.isLoggedIn) { loggedIn in
             if loggedIn {
                 // Restore any open orders saved before the last sign-out.
-                orderFormVM.restoreDrafts()
+                if session.activeMode != .tableOrder { orderFormVM.restoreDrafts() }
             } else {
                 // Keep the drafts on disk; only the in-memory cart is cleared so a
                 // stale cart is not shown while logged out.
@@ -76,7 +83,13 @@ struct ContentView: View {
         do {
             switch try await container.validateDeviceMode.execute(address: address) {
             case .quickOrder:
-                return
+                await MainActor.run {
+                    session.activate(.quickOrder)
+                }
+            case .tableOrder:
+                await MainActor.run {
+                    session.activate(.tableOrder)
+                }
             case .unsupported(let displayMode):
                 await MainActor.run {
                     session.rejectUnsupportedMode(displayMode)

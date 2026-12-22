@@ -66,7 +66,7 @@ struct OrderDetailSheet: View {
                     }
                     .padding(.horizontal, 12)
                     .frame(height: 40)
-                    .background(Color.white)
+                    .background(Color.posSurfaceContainer)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.posDivider, lineWidth: 1))
                 }
@@ -97,13 +97,13 @@ struct OrderDetailSheet: View {
                         } else {
                             Text(previewText)
                                 .font(.system(size: 14, design: .monospaced))
-                                .foregroundColor(.black)
+                                .foregroundColor(.posTextPrimary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(16)
                         }
                     }
                 }
-                .background(Color.white)
+                .background(Color.posSurface)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.posDivider, lineWidth: 1))
                 .frame(minHeight: 340)
@@ -224,6 +224,43 @@ struct OrderDetailSheet: View {
         .padding(.bottom, 8)
     }
 
+    /// The combo components made on one line, grouped by their combo group and
+    /// with the extra charge each component carried.
+    private func comboView(_ groups: [(name: String, items: [OrderDetailComboSelection])]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
+                VStack(alignment: .leading, spacing: 3) {
+                    if !group.name.isEmpty {
+                        Text(group.name.uppercased())
+                            .font(.system(size: 10, weight: .heavy))
+                            .foregroundColor(.posTextSecondary)
+                            .posTracking(0.4)
+                    }
+                    ForEach(Array(group.items.enumerated()), id: \.offset) { _, item in
+                        HStack(spacing: 6) {
+                            Text("• \(item.displayName)")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundColor(.posTextPrimary)
+                            Spacer()
+                            if item.extraChargeValue > 0 {
+                                Text("+\(CurrencyUtils.formatRp(item.extraChargeValue))")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundColor(.posAccent)
+                            }
+                        }
+                        .padding(.leading, group.name.isEmpty ? 0 : 8)
+                    }
+                }
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.posAccentSoft.opacity(0.5))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
+    }
+
     private var itemsListView: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let details = order.orderDetails, !details.isEmpty {
@@ -250,7 +287,7 @@ struct OrderDetailSheet: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
-                            .background(Color.white)
+                            .background(Color.posRowEven)
                         }
                         ForEach(Array((detail.orderDetailSkus ?? []).enumerated()), id: \.offset) { _, sku in
                             HStack(spacing: 8) {
@@ -272,11 +309,15 @@ struct OrderDetailSheet: View {
                             }
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
-                            .background(Color.white)
+                            .background(Color.posRowEven)
                             // The choices belong to this variant, so they sit under it.
                             let skuGroups = detail.customizations(forSku: sku)
                             if !skuGroups.isEmpty {
                                 customizationView(skuGroups)
+                            }
+                            let skuCombos = detail.comboSelections(forSku: sku)
+                            if !skuCombos.isEmpty {
+                                comboView(skuCombos)
                             }
                             Divider().opacity(0.5)
                         }
@@ -286,8 +327,12 @@ struct OrderDetailSheet: View {
                         if !unattached.isEmpty {
                             customizationView(unattached)
                         }
+                        let unattachedCombos = detail.unattachedComboSelectionsByGroup
+                        if !unattachedCombos.isEmpty {
+                            comboView(unattachedCombos)
+                        }
                     }
-                    .background(Color.white)
+                    .background(Color.posRowEven)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.posDivider, lineWidth: 1))
                 }
@@ -328,7 +373,7 @@ struct OrderDetailSheet: View {
                 }
             }
             .padding(12)
-            .background(Color.white)
+            .background(Color.posRowEven)
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.posDivider, lineWidth: 1))
         }

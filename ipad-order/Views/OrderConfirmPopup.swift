@@ -484,9 +484,12 @@ struct OrderConfirmPopup: View {
     private var cartGroups: [DisplayGroup] {
         var groups: [String: DisplayGroup] = [:]
         for item in tab.items {
+            let optionText = item.customizations.map { $0.displayName }.joined(separator: " • ")
+            let comboText = item.comboSelections.displaySummary
+            let options = [optionText, comboText].filter { !$0.isEmpty }.joined(separator: " • ")
             let line = ConfirmLine(id: item.lineKey,
                                    skuName: item.skuName,
-                                   options: item.customizations.map { $0.displayName }.joined(separator: " • "),
+                                   options: options,
                                    price: item.unitPrice,
                                    quantity: item.quantity,
                                    lineTotal: item.lineTotal)
@@ -503,13 +506,24 @@ struct OrderConfirmPopup: View {
             // Each variant shows its own choices: Big ordered Hot and Regular ordered Ice
             // must not read as one cup of both. Choices from orders written before the line
             // link existed have no variant, so they fall back to the product line.
-            let unattached = detail.unattachedCustomizationsByGroup
-                .flatMap { $0.items.map { $0.groupedDisplayName } }
-                .joined(separator: " • ")
-            for sku in detail.orderDetailSkus ?? [] {
-                let own = detail.customizations(forSku: sku)
+            let unattached = [
+                detail.unattachedCustomizationsByGroup
+                    .flatMap { $0.items.map { $0.groupedDisplayName } }
+                    .joined(separator: " • "),
+                detail.unattachedComboSelectionsByGroup
                     .flatMap { $0.items.map { $0.groupedDisplayName } }
                     .joined(separator: " • ")
+            ].filter { !$0.isEmpty }.joined(separator: " • ")
+            for sku in detail.orderDetailSkus ?? [] {
+                let ownCombo = detail.comboSelections(forSku: sku)
+                    .flatMap { $0.items.map { $0.groupedDisplayName } }
+                    .joined(separator: " • ")
+                let own = [
+                    detail.customizations(forSku: sku)
+                        .flatMap { $0.items.map { $0.groupedDisplayName } }
+                        .joined(separator: " • "),
+                    ownCombo
+                ].filter { !$0.isEmpty }.joined(separator: " • ")
                 let options = own.isEmpty ? unattached : own
                 group.lines.append(ConfirmLine(id: "\(name)-\(sku.id ?? -1)-\(options)",
                                     skuName: sku.skuName ?? "",

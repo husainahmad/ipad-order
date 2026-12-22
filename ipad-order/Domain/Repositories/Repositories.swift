@@ -25,12 +25,28 @@ extension MenuRepositoryProtocol {
     }
 }
 
+protocol TableRepository {
+    func floors(storeId: Int) async throws -> [DiningFloor]
+    func tables(storeId: Int) async throws -> [DiningTable]
+    func table(id: Int) async throws -> DiningTable
+    func updateTableStatus(id: Int, status: String,
+                           guestCount: Int?, reason: String?) async throws -> DiningTable
+    func updateTableLayouts(_ layouts: [TableLayoutRequest]) async throws
+}
+
 protocol OrderRepository {
     func dailyOrdersPage(limit: Int, beforeId: Int?) async throws -> OrderPageResponse
     func confirmOrder(_ request: OrderRequest, idempotencyKey: String?) async throws -> Order
+    func appendOrderItems(_ request: OrderItemsRequest) async throws -> Order
     func payOrder(_ request: PaymentRequest) async throws -> Order
     func voidOrder(_ orderId: Int) async throws
     func settlement(start: String, end: String) async throws -> Settlement
+    func tableOrders(tableNumber: String) async throws -> TableOrdersResponse
+    func payTableOrders(_ request: TablePaymentRequest) async throws -> [Order]
+    func applyTableDiscount(_ request: TableDiscountRequest) async throws -> [Order]
+    func mergeTables(sourceTableNumber: String, targetTableNumber: String) async throws -> TableMergeGroup
+    func unmergeTable(tableNumber: String) async throws -> TableMergeGroup
+    func mergeGroups() async throws -> [TableMergeGroup]
 }
 
 protocol CustomerRepository {

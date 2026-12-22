@@ -12,7 +12,7 @@ import UIKit
 
 struct CustomerPickerPopup: View {
     let customerRepository: CustomerRepository
-    @ObservedObject var tab: OrderTab
+    let linkedCustomer: Customer?
     /// Binding the customer to the order goes through the form view model, which
     /// owns the idempotency key: a customer change on an already-confirmed order must
     /// rotate it, or the next confirm would silently reuse the old order.
@@ -32,7 +32,20 @@ struct CustomerPickerPopup: View {
          onSelect: @escaping (Customer) -> Void,
          onClear: @escaping () -> Void,
          onClose: @escaping () -> Void) {
-        self.tab = tab
+        self.init(linkedCustomer: tab.customerRecord,
+                  customerRepository: customerRepository,
+                  onSelect: onSelect,
+                  onClear: onClear,
+                  onClose: onClose)
+    }
+
+    @MainActor
+    init(linkedCustomer: Customer?,
+         customerRepository: CustomerRepository,
+         onSelect: @escaping (Customer) -> Void,
+         onClear: @escaping () -> Void,
+         onClose: @escaping () -> Void) {
+        self.linkedCustomer = linkedCustomer
         self.customerRepository = customerRepository
         self.onSelect = onSelect
         self.onClear = onClear
@@ -46,7 +59,7 @@ struct CustomerPickerPopup: View {
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 12) {
-                    if let linked = tab.customerRecord {
+                    if let linked = linkedCustomer {
                         linkedBanner(linked)
                     }
                     switch mode {
@@ -69,7 +82,7 @@ struct CustomerPickerPopup: View {
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shadow(color: Color.black.opacity(0.18), radius: 24, x: 0, y: 10)
         .onAppear {
-            picker.query = tab.customerRecord?.phoneValue ?? ""
+            picker.query = linkedCustomer?.phoneValue ?? ""
             phoneFocused = true
         }
         .dismissKeyboardOnTap()

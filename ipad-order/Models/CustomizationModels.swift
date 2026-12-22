@@ -31,8 +31,15 @@ struct CustomizationOption: Codable, Identifiable, Hashable {
     let name: String?
     let tierPrices: [CustomizationOptionTierPrice]?
     let isDeleted: Bool?
+    let trackInventory: Bool? = nil
+    let availableQuantity: Double? = nil
+    let outOfStock: Bool? = nil
+    let orderable: Bool? = nil
+    let backorderAllowed: Bool? = nil
 
     var nameValue: String { name ?? "" }
+
+    var isOrderable: Bool { orderable ?? !(outOfStock ?? false) }
 
     /// Client-side estimate of what this option costs, used only so the cart and the
     /// confirm popup can show a total before the line is priced.
@@ -84,7 +91,7 @@ struct ProductCustomization: Codable, Identifiable, Hashable {
         return allowsMultiple ? max(1, declared) : 1
     }
     var sortedOptions: [CustomizationOption] {
-        (options ?? []).filter { $0.isDeleted != true }
+        (options ?? []).filter { $0.isDeleted != true && $0.isOrderable }
     }
 
     /// Cap for one option's quantity. Quantities are independent of the

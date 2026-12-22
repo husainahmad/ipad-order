@@ -16,7 +16,10 @@ struct LoginView: View {
     init(container: DependencyContainer) {
         self.container = container
         _viewModel = StateObject(wrappedValue: container.makeLoginViewModel())
+        showDeviceAddressDialogOnAppear = true
     }
+    
+    @State private var showDeviceAddressDialogOnAppear = false
 
     var body: some View {
         ZStack {
@@ -137,6 +140,12 @@ struct LoginView: View {
         .onChange(of: viewModel.unsupportedMode) { mode in
             if let mode { session.rejectUnsupportedMode(mode) }
         }
+        .onAppear {
+            if showDeviceAddressDialogOnAppear {
+                showDeviceAddressDialog = true
+                showDeviceAddressDialogOnAppear = false
+            }
+        }
     }
 
     private var brandMark: some View {
@@ -173,7 +182,7 @@ struct LoginView: View {
         Task {
             let success = await viewModel.login(username: username, password: password)
             if success {
-                session.logIn()
+                session.logIn(mode: viewModel.validatedMode ?? .quickOrder)
             }
         }
     }
@@ -201,7 +210,7 @@ struct UnsupportedDeviceModeView: View {
                     .foregroundColor(.white)
                     .multilineTextAlignment(.center)
 
-                Text(L10n.t("This device is configured as %@. This app only supports Quick Order devices.", modeLabel(mode)))
+                Text(L10n.t("This device is configured as %@. This app only supports Quick Order and Table Order devices.", modeLabel(mode)))
                     .font(.system(size: 15))
                     .foregroundColor(.white.opacity(0.9))
                     .multilineTextAlignment(.center)

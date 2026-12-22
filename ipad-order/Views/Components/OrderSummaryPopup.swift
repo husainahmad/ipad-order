@@ -51,6 +51,10 @@ struct OrderSummaryPopup: View {
                                             Text(item.customizations.map { $0.displayName }.joined(separator: " • "))
                                                 .font(.system(size: 11)).foregroundColor(.posAccent).lineLimit(2)
                                         }
+                                        if !item.comboSelections.isEmpty {
+                                            Text(item.comboSelections.displaySummary)
+                                                .font(.system(size: 11)).foregroundColor(.posAccent).lineLimit(2)
+                                        }
                                         Text("\(CurrencyUtils.formatRp(item.unitPrice)) × \(item.quantity)")
                                             .font(.system(size: 11)).foregroundColor(.posTextSecondary)
                                     }

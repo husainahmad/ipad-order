@@ -110,6 +110,42 @@ struct OrderDetailSkuCustomization: Codable, Hashable {
     }
 }
 
+/// One combo component the order service snapshotted on a line.
+struct OrderDetailComboSelection: Codable, Hashable {
+    let orderDetailSkuId: Int?
+    let groupId: Int?
+    let groupName: String?
+    let componentProductId: Int?
+    let componentProductName: String?
+    let componentSkuId: Int?
+    let componentSkuName: String?
+    let quantity: Int?
+    let extraCharge: Double?
+
+    var groupNameValue: String { (groupName ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+    var componentProductNameValue: String { (componentProductName ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+    var componentSkuNameValue: String { (componentSkuName ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+    var quantityValue: Int { max(1, quantity ?? 1) }
+    var extraChargeValue: Double { extraCharge ?? 0 }
+
+    var displayName: String {
+        let base: String
+        if componentProductNameValue.isEmpty {
+            base = componentSkuNameValue
+        } else if componentSkuNameValue.isEmpty {
+            base = componentProductNameValue
+        } else {
+            base = "\(componentProductNameValue) \(componentSkuNameValue)"
+        }
+        return quantityValue > 1 ? "\(base) ×\(quantityValue)" : base
+    }
+
+    var groupedDisplayName: String {
+        guard !groupNameValue.isEmpty else { return displayName }
+        return "\(groupNameValue): \(displayName)"
+    }
+}
+
 struct OrderDetailSku: Codable, Hashable {
     /// The `order_detail_skus` row id. This is what customization groups reference.
     let id: Int?
@@ -130,14 +166,49 @@ struct OrderDetailSku: Codable, Hashable {
 }
 
 struct OrderDetail: Codable, Hashable {
+    let id: Int?
     let productName: String?
     let categoryId: Int?
     /// Kitchen instruction stored on the product line by the order service.
     var remark: String? = nil
+    let amount: Double?
+    let orderBatchId: Int?
     let orderDetailSkus: [OrderDetailSku]?
     /// The customization groups chosen on this line, each with its options.
     /// Absent when nothing was chosen.
     let customizations: [OrderDetailCustomization]?
+    /// Combo components chosen on this line, when the product is a combo bundle.
+    let comboSelections: [OrderDetailComboSelection]?
+
+    init(productName: String?,
+         categoryId: Int?,
+         orderDetailSkus: [OrderDetailSku]?,
+         customizations: [OrderDetailCustomization]?,
+         id: Int? = nil,
+         remark: String? = nil,
+         amount: Double? = nil,
+         orderBatchId: Int? = nil,
+         comboSelections: [OrderDetailComboSelection]? = nil) {
+        self.id = id
+        self.productName = productName
+        self.categoryId = categoryId
+        self.remark = remark
+        self.amount = amount
+        self.orderBatchId = orderBatchId
+        self.orderDetailSkus = orderDetailSkus
+        self.customizations = customizations
+        self.comboSelections = comboSelections
+    }
+
+    var amountValue: Double {
+        if let amount { return amount }
+        return (orderDetailSkus ?? []).reduce(0) { $0 + $1.amountValue }
+    }
+
+    var quantityValue: Double {
+        let skuQuantity = (orderDetailSkus ?? []).reduce(0) { $0 + $1.quantityValue }
+        return skuQuantity > 0 ? skuQuantity : 1
+    }
 
     /// Every chosen option on the line, flattened out of its group and keeping the
     /// group's name, which is the shape the detail screen, the confirm popup and the
@@ -205,6 +276,51 @@ struct OrderDetail: Codable, Hashable {
         return order.map { (name: $0, items: buckets[$0] ?? []) }
     }
 
+    /// Combo components attached to this detail, grouped by their combo group.
+    var comboSelectionsByGroup: [(name: String, items: [OrderDetailComboSelection])] {
+        var order: [String] = []
+        var buckets: [String: [OrderDetailComboSelection]] = [:]
+        for selection in comboSelections ?? [] {
+            let key = selection.groupNameValue
+            if buckets[key] == nil { order.append(key); buckets[key] = [] }
+            buckets[key]?.append(selection)
+        }
+        return order.map { (name: $0, items: buckets[$0] ?? []) }
+    }
+
+    /// Combo components attached to one SKU line. Rows written without a line id
+    /// stay visible under the product through the unattached helper.
+    func comboSelections(forSku sku: OrderDetailSku) -> [(name: String, items: [OrderDetailComboSelection])] {
+        let key = sku.customizationKey
+        guard let key else { return [] }
+        let matching = (comboSelections ?? []).filter { $0.orderDetailSkuId == key }
+        guard !matching.isEmpty else { return [] }
+        var order: [String] = []
+        var buckets: [String: [OrderDetailComboSelection]] = [:]
+        for selection in matching {
+            let name = selection.groupNameValue
+            if buckets[name] == nil { order.append(name); buckets[name] = [] }
+            buckets[name]?.append(selection)
+        }
+        return order.map { (name: $0, items: buckets[$0] ?? []) }
+    }
+
+    /// Combo components that could not be tied to a SKU line.
+    var unattachedComboSelectionsByGroup: [(name: String, items: [OrderDetailComboSelection])] {
+        let orphans = (comboSelections ?? []).filter { $0.orderDetailSkuId == nil }
+        guard !orphans.isEmpty else { return [] }
+        var order: [String] = []
+        var buckets: [String: [OrderDetailComboSelection]] = [:]
+        for selection in orphans {
+            let name = selection.groupNameValue
+            if buckets[name] == nil { order.append(name); buckets[name] = [] }
+            buckets[name]?.append(selection)
+        }
+        return order.map { (name: $0, items: buckets[$0] ?? []) }
+    }
+
+    var hasComboSelections: Bool { !(comboSelections ?? []).isEmpty }
+
     /// One line per group, e.g. "Sugar: Less • Milk: Oat".
     var groupedCustomizationNames: String {
         allCustomizations.map { $0.groupedDisplayName }
@@ -225,6 +341,20 @@ struct OrderPageResponse: Decodable {
     let hasMore: Bool?
 }
 
+struct OrderBatch: Codable, Hashable {
+    let id: Int?
+    let orderId: Int?
+    let batchNumber: Int?
+    let status: String?
+    let createdAt: String?
+    let confirmedAt: String?
+
+    var batchNumberValue: Int { batchNumber ?? 1 }
+    var statusValue: String { status ?? "" }
+    var createdAtValue: String { createdAt ?? "" }
+    var confirmedAtValue: String { confirmedAt ?? "" }
+}
+
 struct Order: Codable, Identifiable, Hashable {
     let id: Int
     let orderNo: String?
@@ -238,6 +368,53 @@ struct Order: Codable, Identifiable, Hashable {
     let createdAt: String?
     let orderPayment: OrderPayment?
     let orderDetails: [OrderDetail]?
+    let tableId: Int?
+    let tableNumber: String?
+    let tableName: String?
+    let guestCount: Int?
+    let serviceChargeTotal: Double?
+    let taxTotal: Double?
+    let orderBatches: [OrderBatch]?
+
+    init(id: Int,
+         orderNo: String? = nil,
+         customerName: String? = nil,
+         remark: String? = nil,
+         status: String? = nil,
+         storeServiceTypesId: Int? = nil,
+         subTotal: Double? = nil,
+         discountTotal: Double? = nil,
+         grandTotal: Double? = nil,
+         createdAt: String? = nil,
+         orderPayment: OrderPayment? = nil,
+         orderDetails: [OrderDetail]? = nil,
+         tableId: Int? = nil,
+         tableNumber: String? = nil,
+         tableName: String? = nil,
+         guestCount: Int? = nil,
+         serviceChargeTotal: Double? = nil,
+         taxTotal: Double? = nil,
+         orderBatches: [OrderBatch]? = nil) {
+        self.id = id
+        self.orderNo = orderNo
+        self.customerName = customerName
+        self.remark = remark
+        self.status = status
+        self.storeServiceTypesId = storeServiceTypesId
+        self.subTotal = subTotal
+        self.discountTotal = discountTotal
+        self.grandTotal = grandTotal
+        self.createdAt = createdAt
+        self.orderPayment = orderPayment
+        self.orderDetails = orderDetails
+        self.tableId = tableId
+        self.tableNumber = tableNumber
+        self.tableName = tableName
+        self.guestCount = guestCount
+        self.serviceChargeTotal = serviceChargeTotal
+        self.taxTotal = taxTotal
+        self.orderBatches = orderBatches
+    }
 
     var orderNoValue: String { orderNo ?? "" }
     var customerNameValue: String { customerName ?? "" }
@@ -247,14 +424,23 @@ struct Order: Codable, Identifiable, Hashable {
     var discountTotalValue: Double { discountTotal ?? 0 }
     var grandTotalValue: Double { grandTotal ?? 0 }
     var createdAtValue: String { createdAt ?? "" }
+    var tableIdValue: Int? { tableId }
+    var tableNumberValue: String { tableNumber ?? "" }
+    var tableNameValue: String { tableName ?? "" }
+    var guestCountValue: Int { guestCount ?? 0 }
+    var serviceChargeTotalValue: Double { serviceChargeTotal ?? 0 }
+    var taxTotalValue: Double { taxTotal ?? 0 }
+    var orderBatchesValue: [OrderBatch] { orderBatches ?? [] }
 
     var isConfirmed: Bool { statusValue.lowercased() == "confirmed" }
     var isPaid: Bool { statusValue.lowercased() == "paid" }
     var isVoid: Bool { statusValue.lowercased() == "void" }
+    var isPending: Bool { statusValue.lowercased() == "pending" }
+    var isOutstanding: Bool { !isPaid && !isVoid }
 
     /// Whether any line in the order carries customization choices.
     var hasCustomizations: Bool {
-        (orderDetails ?? []).contains { $0.hasCustomizations }
+        (orderDetails ?? []).contains { $0.hasCustomizations || $0.hasComboSelections }
     }
 
     /// Just the choices across the order, e.g. `Size: Large, Milk: Oat`.

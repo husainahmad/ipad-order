@@ -233,7 +233,10 @@ struct SettingsView: View {
             viewModel.refreshDeviceAddress()
         }
         .onChange(of: showDeviceAddressDialog) { shown in
-            if !shown { viewModel.refreshDeviceAddress() }
+            if !shown {
+                viewModel.refreshDeviceAddress()
+                viewModel.refreshServer()
+            }
         }
     }
 
@@ -252,7 +255,7 @@ struct SettingsView: View {
                 Image(systemName: "network")
                     .font(.system(size: 14))
                     .foregroundColor(.posTextSecondary)
-                TextField("Host (e.g. 103.150.197.7)", text: $viewModel.serverHost)
+                TextField("Host (e.g. pos-harmoni.my.id)", text: $viewModel.serverHost)
             }
             .padding(.horizontal, 14)
             .frame(height: 48)
@@ -263,8 +266,23 @@ struct SettingsView: View {
                 Image(systemName: "number")
                     .font(.system(size: 14))
                     .foregroundColor(.posTextSecondary)
-                TextField("Port (default 8080)", text: $viewModel.serverPort)
+                TextField("Port (default 443)", text: $viewModel.serverPort)
                     .keyboardType(.numberPad)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 48)
+            .background(Color.posBgLight)
+            .cornerRadius(10)
+
+            HStack(spacing: 10) {
+                Image(systemName: "square.stack.2down.fill")
+                    .font(.system(size: 14))
+                    .foregroundColor(.posTextSecondary)
+                Picker("Scheme", selection: $viewModel.serverScheme) {
+                    Text("HTTP").tag("http")
+                    Text("HTTPS").tag("https")
+                }
+                .pickerStyle(.segmented)
             }
             .padding(.horizontal, 14)
             .frame(height: 48)

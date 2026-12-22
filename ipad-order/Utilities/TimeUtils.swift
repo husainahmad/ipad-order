@@ -42,4 +42,10 @@ enum TimeUtils {
         f.locale = Locale(identifier: "en_US_POSIX")
         return f.string(from: Date())
     }
+
+    static func formatClock(_ isoUtc: String) -> String {
+        let full = toJakarta(isoUtc)
+        guard full.count >= 16 else { return full }
+        return String(full.suffix(5))
+    }
 }

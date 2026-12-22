@@ -50,6 +50,14 @@ enum PrintUtils {
                                 sb += customizationOptionLine(opt, showPrice: true)
                             }
                         }
+                        for group in detail.comboSelections(forSku: sku) {
+                            if !group.name.isEmpty {
+                                sb += customizationGroupLine(group.name)
+                            }
+                            for item in group.items {
+                                sb += comboSelectionLine(item, showPrice: true)
+                            }
+                        }
                     }
                 }
                 // Older orders stored the choices against the product line only.
@@ -59,6 +67,14 @@ enum PrintUtils {
                     }
                     for opt in group.items {
                         sb += customizationOptionLine(opt, showPrice: true)
+                    }
+                }
+                for group in detail.unattachedComboSelectionsByGroup {
+                    if !group.name.isEmpty {
+                        sb += customizationGroupLine(group.name)
+                    }
+                    for item in group.items {
+                        sb += comboSelectionLine(item, showPrice: true)
                     }
                 }
             }
@@ -73,6 +89,77 @@ enum PrintUtils {
         }
         sb += separator()
         // Footer follows the app language.
+        let lang = AppLanguage.resolvedCode
+        sb += centered(localized("receipt.thank_you", lang: lang))
+        sb += centered(localized("receipt.see_you", lang: lang))
+        return sb
+    }
+
+    static func buildTableReceiptText(table: String, orders: [Order],
+                                      subtotal: Double, serviceCharge: Double,
+                                      tax: Double, total: Double,
+                                      customer: String, paymentName: String) -> String {
+        var sb = ""
+        sb += centered("KOPI HARMONI")
+        sb += separator()
+        sb += row("Table", table)
+        sb += row("Date", TimeUtils.toJakarta(orders.first?.createdAtValue ?? ""))
+        sb += row("Cust", customer)
+        sb += row("Payment", paymentName)
+        sb += separator()
+        for order in orders {
+            sb += row("Order", order.orderNoValue)
+            guard let details = order.orderDetails else { continue }
+            for detail in details {
+                sb += "\(detail.productName ?? "")\n"
+                if let skus = detail.orderDetailSkus {
+                    for sku in skus {
+                        let left = "  \(sku.skuName ?? "") x\(Int(sku.quantityValue))"
+                        let right = CurrencyUtils.formatRp(sku.amountValue)
+                        sb += twoCol(left: left, right: right)
+                        for group in detail.customizations(forSku: sku) {
+                            if !group.name.isEmpty { sb += customizationGroupLine(group.name) }
+                            for opt in group.items {
+                                sb += customizationOptionLine(opt, showPrice: true)
+                            }
+                        }
+                        for group in detail.comboSelections(forSku: sku) {
+                            if !group.name.isEmpty { sb += customizationGroupLine(group.name) }
+                            for item in group.items {
+                                sb += comboSelectionLine(item, showPrice: true)
+                            }
+                        }
+                    }
+                }
+                for group in detail.unattachedCustomizationsByGroup {
+                    if !group.name.isEmpty { sb += customizationGroupLine(group.name) }
+                    for opt in group.items {
+                        sb += customizationOptionLine(opt, showPrice: true)
+                    }
+                }
+                for group in detail.unattachedComboSelectionsByGroup {
+                    if !group.name.isEmpty { sb += customizationGroupLine(group.name) }
+                    for item in group.items {
+                        sb += comboSelectionLine(item, showPrice: true)
+                    }
+                }
+            }
+            sb += separator()
+        }
+        sb += twoCol(left: "Sub Total", right: CurrencyUtils.formatRp(subtotal))
+        let discount = orders.reduce(0) { $0 + $1.discountTotalValue }
+        if discount > 0 {
+            sb += twoCol(left: "Discount", right: "-\(CurrencyUtils.formatRp(discount))")
+        }
+        if serviceCharge > 0 {
+            sb += twoCol(left: "Service", right: CurrencyUtils.formatRp(serviceCharge))
+        }
+        if tax > 0 {
+            sb += twoCol(left: "Tax", right: CurrencyUtils.formatRp(tax))
+        }
+        sb += separator()
+        sb += twoCol(left: "TOTAL", right: CurrencyUtils.formatRp(total))
+        sb += separator()
         let lang = AppLanguage.resolvedCode
         sb += centered(localized("receipt.thank_you", lang: lang))
         sb += centered(localized("receipt.see_you", lang: lang))
@@ -113,6 +200,9 @@ enum PrintUtils {
                     sb += "  \(item.skuName) x \(item.quantity)\n"
                     for customization in item.customizations {
                         sb += "    - \(customization.displayName)\n"
+                    }
+                    for combo in item.comboSelections {
+                        sb += "    - \(combo.groupedDisplayName)\n"
                     }
                 }
             }
@@ -156,6 +246,14 @@ enum PrintUtils {
                                 sb += customizationOptionLine(opt, showPrice: false)
                             }
                         }
+                        for cGroup in detail.comboSelections(forSku: sku) {
+                            if !cGroup.name.isEmpty {
+                                sb += customizationGroupLine(cGroup.name)
+                            }
+                            for item in cGroup.items {
+                                sb += comboSelectionLine(item, showPrice: false)
+                            }
+                        }
                     }
                 }
                 for cGroup in detail.unattachedCustomizationsByGroup {
@@ -164,6 +262,14 @@ enum PrintUtils {
                     }
                     for opt in cGroup.items {
                         sb += customizationOptionLine(opt, showPrice: false)
+                    }
+                }
+                for cGroup in detail.unattachedComboSelectionsByGroup {
+                    if !cGroup.name.isEmpty {
+                        sb += customizationGroupLine(cGroup.name)
+                    }
+                    for item in cGroup.items {
+                        sb += comboSelectionLine(item, showPrice: false)
                     }
                 }
             }
@@ -270,6 +376,39 @@ enum PrintUtils {
             let chunk = String(remainder.prefix(room))
             remainder = String(remainder.dropFirst(chunk.count))
             out += pref + chunk + "\n"
+        }
+        return out
+    }
+
+    /// One combo component under its group, e.g. `      - Kentang Regular x2 +Rp.5.000`.
+    /// Receipts show the extra charge; kitchen tickets omit it.
+    static func comboSelectionLine(_ selection: OrderDetailComboSelection,
+                                   showPrice: Bool,
+                                   width: Int = lineWidth) -> String {
+        let indent = "      - "
+        let label = "\(selection.componentProductNameValue.isEmpty ? "" : selection.componentProductNameValue + " ")\(selection.componentSkuNameValue)"
+        let name = selection.quantityValue > 1 ? "\(label) x\(selection.quantityValue)" : label
+        let priceText = showPrice && selection.extraChargeValue > 0
+            ? "+\(CurrencyUtils.formatRp(selection.extraChargeValue))" : ""
+        if !priceText.isEmpty,
+           indent.count + name.count + 1 + priceText.count <= width {
+            return twoCol(left: indent + name, right: priceText, width: width)
+        }
+        var out = ""
+        var remainder = name
+        var first = true
+        while !remainder.isEmpty {
+            let pref = first ? indent : "        "
+            first = false
+            let room = max(4, width - pref.count)
+            let chunk = String(remainder.prefix(room))
+            remainder = String(remainder.dropFirst(chunk.count))
+            out += pref + chunk + "\n"
+        }
+        if !priceText.isEmpty {
+            // Surcharge did not fit beside the name; give it its own right-aligned
+            // continuation line rather than truncating the component name.
+            out += twoCol(left: "", right: priceText, width: width)
         }
         return out
     }

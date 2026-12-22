@@ -10,8 +10,10 @@ final class DependencyContainer {
     let authRepository: AuthRepository
     let deviceRepository: DeviceRepository
     let menuRepository: MenuRepositoryProtocol
+    let tableRepository: TableRepository
     let orderRepository: OrderRepository
     let customerRepository: CustomerRepository
+    let recommendationRepository: RecommendationRepositoryProtocol
     let reportRepository: ReportRepository
     let printer: Printing
     let validateDeviceMode: ValidateDeviceModeUseCase
@@ -34,8 +36,10 @@ final class DependencyContainer {
         self.authRepository = client
         self.deviceRepository = client
         self.menuRepository = MenuRepository(client: client)
+        self.tableRepository = client
         self.orderRepository = client
         self.customerRepository = client
+        self.recommendationRepository = RecommendationRepository(client: client)
         self.reportRepository = client
         self.validateDeviceMode = ValidateDeviceModeUseCase(deviceRepository: client,
                                                             deviceModeStore: deviceModeStore)
@@ -50,7 +54,8 @@ final class DependencyContainer {
         OrderFormViewModel(draftStore: orderDraftStore,
                            usernameProvider: { [tokenStore] in tokenStore.username },
                            orderRepository: orderRepository,
-                           menuRepository: menuRepository)
+                           menuRepository: menuRepository,
+                           recommendationRepository: recommendationRepository)
     }
 
     @MainActor
@@ -71,5 +76,27 @@ final class DependencyContainer {
     @MainActor
     func makeCustomerPickerViewModel() -> CustomerPickerViewModel {
         CustomerPickerViewModel(customerRepository: customerRepository)
+    }
+
+    @MainActor
+    func makeTableSelectionViewModel() -> TableSelectionViewModel {
+        TableSelectionViewModel(tableRepository: tableRepository,
+                                orderRepository: orderRepository)
+    }
+
+    @MainActor
+    func makeTableOrderViewModel(tableId: Int) -> TableOrderViewModel {
+        TableOrderViewModel(tableId: tableId,
+                            tableRepository: tableRepository,
+                            orderRepository: orderRepository,
+                            menuRepository: menuRepository)
+    }
+
+    @MainActor
+    func makeTableBillViewModel(tableId: Int) -> TableBillViewModel {
+        TableBillViewModel(tableId: tableId,
+                           tableRepository: tableRepository,
+                           orderRepository: orderRepository,
+                           printer: printer)
     }
 }

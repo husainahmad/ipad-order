@@ -134,7 +134,7 @@ struct PendingOrderInvalidationTests {
         let vm = OrderFormViewModel(draftStore: InMemoryOrderDraftStore(),
                                     usernameProvider: { "ada" },
                                     orderRepository: StubOrderRepository(),
-                                    menuRepository: StubMenuRepository())
+                                    menuRepository: StubMenuRepository(), recommendationRepository: TestRecommendationRepository())
         _ = vm.createNewTab()
         vm.confirmedOrder = Order(id: 9, orderNo: "A-1", customerName: "Ada",
                                   remark: nil, status: "CONFIRMED",
